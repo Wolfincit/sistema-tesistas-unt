@@ -30,6 +30,9 @@ import {
 } from './emailEngine.mjs';
 import {
   getFacebookStatusHydrated,
+  buildFacebookOAuthUrl,
+  handleFacebookOAuthCallback,
+  selectFacebookPage,
   saveFacebookConfig,
   disconnectFacebook,
   publishFlyerImageToFacebook
@@ -660,6 +663,75 @@ export async function handleApiRequest(req, res) {
       sendJson(res, 200, await getFacebookStatusHydrated());
     } catch (err) {
       sendJson(res, 500, { error: err.message });
+    }
+    return true;
+  }
+
+  if (urlObj.pathname === '/api/facebook/oauth-url' && req.method === 'GET') {
+    try {
+      sendJson(res, 200, buildFacebookOAuthUrl(getRequestOrigin(req)));
+    } catch (err) {
+      sendJson(res, 400, { error: err?.message || 'Falta configurar la app de Facebook en el servidor.' });
+    }
+    return true;
+  }
+
+  if (urlObj.pathname === '/api/facebook/oauth-callback' && req.method === 'GET') {
+    const code = urlObj.searchParams.get('code') || '';
+    const errParam =
+      urlObj.searchParams.get('error_description') ||
+      urlObj.searchParams.get('error_message') ||
+      urlObj.searchParams.get('error') ||
+      '';
+
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    if (errParam || !code) {
+      res.statusCode = 200;
+      res.end(`<!doctype html><html lang="es"><body style="font-family:system-ui;padding:32px;text-align:center;background:#f8fafc;color:#0f172a">
+        <h2>Conexión con Facebook cancelada</h2>
+        <p>${errParam || 'No se recibió autorización de Facebook.'}</p>
+        <script>
+          if (window.opener) window.opener.postMessage({ type: 'UNT_FB_ERROR', error: ${JSON.stringify(errParam || 'Autorización cancelada')} }, '*');
+          setTimeout(() => window.close(), 1500);
+        </script>
+      </body></html>`);
+      return true;
+    }
+
+    try {
+      const info = await handleFacebookOAuthCallback({ code, origin: getRequestOrigin(req) });
+      res.statusCode = 200;
+      res.end(`<!doctype html><html lang="es"><body style="font-family:system-ui;padding:32px;text-align:center;background:#1877F2;color:#fff">
+        <h2 style="margin-bottom:8px;">✅ Página de Facebook conectada</h2>
+        <p style="font-size:15px;">Página: <strong>${info.pageName}</strong></p>
+        <p style="font-size:12px;opacity:0.9;">Token permanente guardado. Esta ventana se cerrará sola...</p>
+        <script>
+          if (window.opener) {
+            window.opener.postMessage({ type: 'UNT_FB_CONNECTED', pageName: ${JSON.stringify(info.pageName)}, pageId: ${JSON.stringify(info.pageId)} }, '*');
+          }
+          setTimeout(() => window.close(), 900);
+        </script>
+      </body></html>`);
+    } catch (err) {
+      res.statusCode = 200;
+      res.end(`<!doctype html><html lang="es"><body style="font-family:system-ui;padding:32px;text-align:center;background:#fff1f2;color:#881337">
+        <h2>No se pudo conectar Facebook</h2>
+        <p>${err.message}</p>
+        <script>
+          if (window.opener) window.opener.postMessage({ type: 'UNT_FB_ERROR', error: ${JSON.stringify(err.message)} }, '*');
+        </script>
+      </body></html>`);
+    }
+    return true;
+  }
+
+  if (urlObj.pathname === '/api/facebook/select-page' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const out = await selectFacebookPage(body?.pageId);
+      sendJson(res, 200, out);
+    } catch (err) {
+      sendJson(res, 400, { error: err?.message || 'No se pudo cambiar la página de Facebook.' });
     }
     return true;
   }

@@ -352,9 +352,11 @@ export const logisticaSecretariaService = {
 
   async getFacebookStatus(): Promise<{
     connected: boolean;
+    oauthConfigured?: boolean;
     pageId: string;
     pageName: string;
     pageUrl: string;
+    pages?: { id: string; name: string; link: string }[];
     source: string;
   }> {
     try {
@@ -364,12 +366,40 @@ export const logisticaSecretariaService = {
     } catch {
       return {
         connected: false,
+        oauthConfigured: false,
         pageId: '',
         pageName: '',
         pageUrl: 'https://www.facebook.com/escueladeingenieriaindustrialunt',
+        pages: [],
         source: 'none'
       };
     }
+  },
+
+  async getFacebookOAuthUrl(): Promise<{ authUrl: string; redirectUri: string }> {
+    const res = await fetch('/api/facebook/oauth-url');
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Falta activar FACEBOOK_APP_ID / FACEBOOK_APP_SECRET en el servidor.');
+    return data;
+  },
+
+  async selectFacebookPage(pageId: string): Promise<{
+    connected: boolean;
+    oauthConfigured?: boolean;
+    pageId: string;
+    pageName: string;
+    pageUrl: string;
+    pages?: { id: string; name: string; link: string }[];
+    source: string;
+  }> {
+    const res = await fetch('/api/facebook/select-page', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pageId })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'No se pudo cambiar de página.');
+    return data;
   },
 
   async saveFacebookConfig(params: {
@@ -378,9 +408,11 @@ export const logisticaSecretariaService = {
     pageName?: string;
   }): Promise<{
     connected: boolean;
+    oauthConfigured?: boolean;
     pageId: string;
     pageName: string;
     pageUrl: string;
+    pages?: { id: string; name: string; link: string }[];
     source: string;
   }> {
     const res = await fetch('/api/facebook/config', {
@@ -395,9 +427,11 @@ export const logisticaSecretariaService = {
 
   async disconnectFacebook(): Promise<{
     connected: boolean;
+    oauthConfigured?: boolean;
     pageId: string;
     pageName: string;
     pageUrl: string;
+    pages?: { id: string; name: string; link: string }[];
     source: string;
   }> {
     const res = await fetch('/api/facebook/disconnect', { method: 'POST' });

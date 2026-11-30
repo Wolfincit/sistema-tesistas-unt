@@ -167,6 +167,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
     setCfgWhatsappInput(configColacion.whatsappSecretaria || '');
   }, [configColacion.whatsappSecretaria]);
   const [conectandoGoogleMail, setConectandoGoogleMail] = useState<boolean>(false);
+  const [conectandoFb, setConectandoFb] = useState<boolean>(false);
 
   const handleAutorizarCorreoGoogle = async () => {
     setConectandoGoogleMail(true);
@@ -187,6 +188,25 @@ export const SecretariaLogisticsPage: React.FC = () => {
     }
   };
 
+  const handleConectarFacebookOAuth = async () => {
+    setConectandoFb(true);
+    try {
+      const { authUrl } = await logisticaSecretariaService.getFacebookOAuthUrl();
+      const popup = window.open(
+        authUrl,
+        'unt_fb_oauth',
+        'width=560,height=680,noopener=false'
+      );
+      if (!popup) {
+        window.location.href = authUrl;
+      }
+    } catch (err: any) {
+      agregarToast('warning', 'Falta activar Facebook en servidor', err?.message || 'No se pudo abrir la conexión con Facebook.');
+    } finally {
+      setConectandoFb(false);
+    }
+  };
+
   useEffect(() => {
     const onMsg = async (ev: MessageEvent) => {
       if (ev.data?.type === 'UNT_MAIL_CONNECTED' || ev.data?.type === 'UNT_DRIVE_CONNECTED') {
@@ -201,6 +221,17 @@ export const SecretariaLogisticsPage: React.FC = () => {
         );
       } else if (ev.data?.type === 'UNT_DRIVE_ERROR') {
         agregarToast('error', 'No se pudo autorizar', ev.data?.error || 'Google canceló o bloqueó el permiso.');
+      } else if (ev.data?.type === 'UNT_FB_CONNECTED') {
+        const st = await logisticaSecretariaService.getFacebookStatus();
+        setFbStatus(st);
+        if (st.pageId) setCfgFbPageId(st.pageId);
+        agregarToast(
+          'success',
+          'Facebook conectado',
+          `Página vinculada: ${st.pageName || ev.data?.pageName || 'Facebook'}`
+        );
+      } else if (ev.data?.type === 'UNT_FB_ERROR') {
+        agregarToast('error', 'No se pudo conectar Facebook', ev.data?.error || 'Facebook canceló o bloqueó el permiso.');
       }
     };
     window.addEventListener('message', onMsg);
@@ -685,15 +716,19 @@ export const SecretariaLogisticsPage: React.FC = () => {
   const fotoAgradecimientoInputRef = useRef<HTMLInputElement | null>(null);
   const [fbStatus, setFbStatus] = useState<{
     connected: boolean;
+    oauthConfigured?: boolean;
     pageId: string;
     pageName: string;
     pageUrl: string;
+    pages?: { id: string; name: string; link: string }[];
     source: string;
   }>({
     connected: false,
+    oauthConfigured: false,
     pageId: '',
     pageName: '',
     pageUrl: 'https://www.facebook.com/escueladeingenieriaindustrialunt',
+    pages: [],
     source: 'none'
   });
   const [cfgFbPageId, setCfgFbPageId] = useState<string>('');
@@ -962,11 +997,15 @@ export const SecretariaLogisticsPage: React.FC = () => {
       return;
     }
     if (!fbStatus.connected) {
+      if (fbStatus.oauthConfigured) {
+        await handleConectarFacebookOAuth();
+        return;
+      }
       setModalCorreoAbierto(true);
       agregarToast(
         'info',
         'Falta vincular Facebook',
-        'Pega el Page ID y el Token de tu Página de Facebook en la sección inferior para activar la subida directa.'
+        'Conecta tu Página de Facebook en la sección inferior para activar la subida directa.'
       );
       return;
     }
@@ -4368,11 +4407,11 @@ export const SecretariaLogisticsPage: React.FC = () => {
                 </p>
               </div>
 
-              {/* Vinculación opcional de Página de Facebook (API Meta Graph — subida directa de flyers sin texto) */}
+              {/* Vinculación de Página de Facebook (1 clic OAuth o manual — subida directa de flyers sin texto) */}
               <div className="pt-3 border-t border-slate-100 space-y-2">
                 <label className="block font-bold text-[#1877F2] flex items-center gap-1.5">
                   <Globe className="w-3.5 h-3.5" />
-                  <span>Página de Facebook — Subida directa de Flyers (API):</span>
+                  <span>Página de Facebook — Subida directa de Flyers:</span>
                 </label>
 
                 {fbStatus.connected ? (
@@ -4383,6 +4422,33 @@ export const SecretariaLogisticsPage: React.FC = () => {
                     <div className="text-[10px] font-mono text-slate-600">
                       Page ID: {fbStatus.pageId}
                     </div>
+                    {fbStatus.pages && fbStatus.pages.length > 1 && (
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-600 mb-1">
+                          Cambiar página administrada:
+                        </label>
+                        <select
+                          value={fbStatus.pageId}
+                          onChange={async (e) => {
+                            try {
+                              const st = await logisticaSecretariaService.selectFacebookPage(e.target.value);
+                              setFbStatus(st);
+                              setCfgFbPageId(st.pageId);
+                              agregarToast('success', 'Página cambiada', `Ahora publicarás en ${st.pageName}.`);
+                            } catch (err: any) {
+                              agregarToast('error', 'Error', err?.message || 'No se pudo cambiar de página.');
+                            }
+                          }}
+                          className="w-full p-2 rounded-lg border border-blue-200 bg-white text-slate-900 text-xs font-semibold"
+                        >
+                          {fbStatus.pages.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
                     <button
                       type="button"
                       onClick={async () => {
@@ -4397,44 +4463,67 @@ export const SecretariaLogisticsPage: React.FC = () => {
                     </button>
                   </div>
                 ) : (
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                    <input
-                      type="text"
-                      value={cfgFbPageId}
-                      onChange={(e) => setCfgFbPageId(e.target.value)}
-                      placeholder="Facebook Page ID (ej. 104829384712345)"
-                      className="w-full p-2 rounded-lg border border-slate-300 bg-white font-mono text-[11px]"
-                    />
-                    <input
-                      type="password"
-                      value={cfgFbToken}
-                      onChange={(e) => setCfgFbToken(e.target.value)}
-                      placeholder="Page Access Token (Meta Developers)"
-                      className="w-full p-2 rounded-lg border border-slate-300 bg-white font-mono text-[11px]"
-                    />
+                  <div className="p-3 rounded-xl bg-blue-50/50 border border-blue-200 space-y-2.5">
                     <button
                       type="button"
-                      disabled={guardandoFb || !cfgFbPageId.trim() || !cfgFbToken.trim()}
-                      onClick={async () => {
-                        setGuardandoFb(true);
-                        try {
-                          const st = await logisticaSecretariaService.saveFacebookConfig({
-                            pageId: cfgFbPageId,
-                            pageAccessToken: cfgFbToken
-                          });
-                          setFbStatus(st);
-                          setCfgFbToken('');
-                          agregarToast('success', 'Facebook conectado', `Página vinculada: ${st.pageName}`);
-                        } catch (err: any) {
-                          agregarToast('error', 'No se pudo conectar Facebook', err?.message || 'Verifica el Page ID y Token.');
-                        } finally {
-                          setGuardandoFb(false);
-                        }
-                      }}
-                      className="w-full py-2 rounded-lg bg-[#1877F2] hover:bg-[#1565D8] disabled:opacity-50 text-white font-bold cursor-pointer"
+                      disabled={conectandoFb || !fbStatus.oauthConfigured}
+                      onClick={handleConectarFacebookOAuth}
+                      className="w-full py-2.5 rounded-xl bg-[#1877F2] hover:bg-[#1565D8] disabled:opacity-50 text-white font-bold inline-flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
                     >
-                      {guardandoFb ? 'Validando con Meta...' : 'Conectar Página de Facebook'}
+                      <Globe className="w-4 h-4" />
+                      <span>
+                        {conectandoFb
+                          ? 'Abriendo Facebook...'
+                          : fbStatus.oauthConfigured
+                            ? 'Conectar con Facebook (1 clic)'
+                            : 'Conectar con Facebook (pendiente App Secret)'}
+                      </span>
                     </button>
+
+                    <details className="text-[11px] text-slate-600">
+                      <summary className="cursor-pointer font-semibold text-slate-500 hover:text-[#082F64]">
+                        Conexión manual (Page ID / Token)
+                      </summary>
+                      <div className="mt-2 space-y-2">
+                        <input
+                          type="text"
+                          value={cfgFbPageId}
+                          onChange={(e) => setCfgFbPageId(e.target.value)}
+                          placeholder="Facebook Page ID (ej. 104829384712345)"
+                          className="w-full p-2 rounded-lg border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 font-mono text-[11px]"
+                        />
+                        <input
+                          type="password"
+                          value={cfgFbToken}
+                          onChange={(e) => setCfgFbToken(e.target.value)}
+                          placeholder="Page Access Token (Meta Developers)"
+                          className="w-full p-2 rounded-lg border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 font-mono text-[11px]"
+                        />
+                        <button
+                          type="button"
+                          disabled={guardandoFb || !cfgFbPageId.trim() || !cfgFbToken.trim()}
+                          onClick={async () => {
+                            setGuardandoFb(true);
+                            try {
+                              const st = await logisticaSecretariaService.saveFacebookConfig({
+                                pageId: cfgFbPageId,
+                                pageAccessToken: cfgFbToken
+                              });
+                              setFbStatus(st);
+                              setCfgFbToken('');
+                              agregarToast('success', 'Facebook conectado', `Página vinculada: ${st.pageName}`);
+                            } catch (err: any) {
+                              agregarToast('error', 'No se pudo conectar Facebook', err?.message || 'Verifica el Page ID y Token.');
+                            } finally {
+                              setGuardandoFb(false);
+                            }
+                          }}
+                          className="w-full py-2 rounded-lg bg-slate-800 hover:bg-slate-900 disabled:opacity-50 text-white font-bold cursor-pointer"
+                        >
+                          {guardandoFb ? 'Validando con Meta...' : 'Guardar conexión manual'}
+                        </button>
+                      </div>
+                    </details>
                   </div>
                 )}
               </div>
