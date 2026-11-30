@@ -130,6 +130,7 @@ export interface SeguimientoTesisItem {
   tesista2Nombre?: string;
   tesista2Codigo?: string;
   tesista2Correo?: string;
+  tesista2Telefono?: string;
   modalidadTrabajo?: ModalidadTrabajoId; // 'tesis' (default) | 'suficiencia'
   tipoTramite?: TipoTramiteId; // 'titulado' (default) | 'bachiller' (legado)
   sede?: 'Trujillo' | 'Valle Jequetepeque' | 'Huamachuco';
@@ -204,6 +205,7 @@ export interface SustentacionJuevesItem {
   tesista2Nombre?: string;
   tesista2Codigo?: string;
   tesista2Correo?: string;
+  tesista2Telefono?: string;
   modalidadTrabajo?: ModalidadTrabajoId;
   tituloTesis: string;
   asesor: string;

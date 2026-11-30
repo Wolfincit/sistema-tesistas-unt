@@ -64,11 +64,78 @@ import {
   Globe,
   ZoomIn,
   ZoomOut,
-  RotateCcw
+  RotateCcw,
+  Phone
 } from 'lucide-react';
 
 const DOC_COLACION_FIJO_URL = '/docs/Procedimiento_Colacion_Ordinaria_Titulo_UNT.pdf';
 const DOC_COLACION_FIJO_NOMBRE = 'Procedimiento_Colacion_Ordinaria_Titulo_UNT.pdf';
+const BORRADOR_TESISTA_KEY = 'unt_borrador_tesista_modal_v1';
+const TAB_ACTIVA_KEY = 'unt_secretaria_tab_activa_v1';
+
+const normalizarCelularPeru = (raw: string): string => {
+  let digits = String(raw || '').replace(/\D/g, '');
+  if (digits.startsWith('51') && digits.length > 9) {
+    digits = digits.slice(2);
+  }
+  return digits.slice(0, 9);
+};
+
+const formatearCelularPeru = (raw?: string): string => {
+  const d = normalizarCelularPeru(raw || '');
+  if (!d) return '';
+  if (d.length === 9) return `+51 ${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}`;
+  return `+51 ${d}`;
+};
+
+interface BorradorTesistaModal {
+  abierto: boolean;
+  editId?: string;
+  nombre: string;
+  telefono: string;
+  correo: string;
+  enPareja: boolean;
+  nombre2: string;
+  telefono2: string;
+  correo2: string;
+  titulo: string;
+  asesor: string;
+  presidente: string;
+  secretario: string;
+  vocal: string;
+  modalidad: ModalidadTrabajoId;
+  notas: string;
+}
+
+const leerBorradorTesista = (): BorradorTesistaModal | null => {
+  try {
+    const raw = localStorage.getItem(BORRADOR_TESISTA_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    return parsed as BorradorTesistaModal;
+  } catch {
+    return null;
+  }
+};
+
+const borradorTieneContenido = (b: Partial<BorradorTesistaModal> | null | undefined): boolean => {
+  if (!b) return false;
+  return Boolean(
+    b.nombre?.trim() ||
+      b.telefono?.trim() ||
+      b.correo?.trim() ||
+      b.nombre2?.trim() ||
+      b.telefono2?.trim() ||
+      b.correo2?.trim() ||
+      b.titulo?.trim() ||
+      b.asesor?.trim() ||
+      b.presidente?.trim() ||
+      b.secretario?.trim() ||
+      b.vocal?.trim() ||
+      b.notas?.trim()
+  );
+};
 
 const sanitizeText = (val: string): string =>
   val.replace(/<[^>]*>?/gm, '').replace(/[<>]/g, '');
@@ -104,7 +171,23 @@ const nombreCortoTesista = (nombre: string): string => {
 
 export const SecretariaLogisticsPage: React.FC = () => {
   const { usuario, agregarToast, cargando } = useApp();
-  const [tab, setTab] = useState<'hoy' | 'seguimiento' | 'instrucciones' | 'despacho' | 'calendario'>('hoy');
+  const [tab, setTab] = useState<'hoy' | 'seguimiento' | 'instrucciones' | 'despacho' | 'calendario'>(() => {
+    try {
+      const borrador = leerBorradorTesista();
+      if (borrador?.abierto && borradorTieneContenido(borrador)) return 'seguimiento';
+      const saved = localStorage.getItem(TAB_ACTIVA_KEY);
+      if (saved === 'hoy' || saved === 'seguimiento' || saved === 'instrucciones' || saved === 'despacho' || saved === 'calendario') {
+        return saved;
+      }
+    } catch {}
+    return 'hoy';
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(TAB_ACTIVA_KEY, tab);
+    } catch {}
+  }, [tab]);
 
   // Estados sincronizados en todo el sistema
   const [seguimientos, setSeguimientos] = useState<SeguimientoTesisItem[]>(() =>
@@ -379,23 +462,212 @@ export const SecretariaLogisticsPage: React.FC = () => {
   const [filtroResultado, setFiltroResultado] = useState<'todos' | ResultadoSustentacionId>('todos');
   const [subTabGuias, setSubTabGuias] = useState<'pasos' | 'faqs'>('pasos');
   const [guardadoRecienteId, setGuardadoRecienteId] = useState<string>('');
-  const [modalSeguimientoAbierto, setModalSeguimientoAbierto] = useState<boolean>(false);
-  const [editandoSeg, setEditandoSeg] = useState<SeguimientoTesisItem | null>(null);
+  const borradorInicial = useMemo(() => leerBorradorTesista(), []);
+  const [modalSeguimientoAbierto, setModalSeguimientoAbierto] = useState<boolean>(() =>
+    Boolean(borradorInicial?.abierto && borradorTieneContenido(borradorInicial))
+  );
+  const [editandoSeg, setEditandoSeg] = useState<SeguimientoTesisItem | null>(() => {
+    if (borradorInicial?.abierto && borradorInicial.editId) {
+      return (
+        logisticaSecretariaService
+          .getSeguimientos()
+          .find((s) => s.id === borradorInicial.editId) || null
+      );
+    }
+    return null;
+  });
 
-  const [formNombre, setFormNombre] = useState<string>('');
-  const [formCodigo, setFormCodigo] = useState<string>('');
-  const [formCorreo, setFormCorreo] = useState<string>('');
-  const [formEnPareja, setFormEnPareja] = useState<boolean>(false);
-  const [formNombre2, setFormNombre2] = useState<string>('');
-  const [formCodigo2, setFormCodigo2] = useState<string>('');
-  const [formCorreo2, setFormCorreo2] = useState<string>('');
-  const [formTitulo, setFormTitulo] = useState<string>('');
-  const [formAsesor, setFormAsesor] = useState<string>('');
-  const [formPresidente, setFormPresidente] = useState<string>('');
-  const [formSecretario, setFormSecretario] = useState<string>('');
-  const [formVocal, setFormVocal] = useState<string>('');
-  const [formModalidad, setFormModalidad] = useState<ModalidadTrabajoId>('tesis');
-  const [formNotas, setFormNotas] = useState<string>('');
+  const [formNombre, setFormNombre] = useState<string>(() => borradorInicial?.nombre || '');
+  const [formTelefono, setFormTelefono] = useState<string>(() => borradorInicial?.telefono || '');
+  const [formCorreo, setFormCorreo] = useState<string>(() => borradorInicial?.correo || '');
+  const [formEnPareja, setFormEnPareja] = useState<boolean>(() => Boolean(borradorInicial?.enPareja));
+  const [formNombre2, setFormNombre2] = useState<string>(() => borradorInicial?.nombre2 || '');
+  const [formTelefono2, setFormTelefono2] = useState<string>(() => borradorInicial?.telefono2 || '');
+  const [formCorreo2, setFormCorreo2] = useState<string>(() => borradorInicial?.correo2 || '');
+  const [formTitulo, setFormTitulo] = useState<string>(() => borradorInicial?.titulo || '');
+  const [formAsesor, setFormAsesor] = useState<string>(() => borradorInicial?.asesor || '');
+  const [formPresidente, setFormPresidente] = useState<string>(() => borradorInicial?.presidente || '');
+  const [formSecretario, setFormSecretario] = useState<string>(() => borradorInicial?.secretario || '');
+  const [formVocal, setFormVocal] = useState<string>(() => borradorInicial?.vocal || '');
+  const [formModalidad, setFormModalidad] = useState<ModalidadTrabajoId>(
+    () => borradorInicial?.modalidad || 'tesis'
+  );
+  const [formNotas, setFormNotas] = useState<string>(() => borradorInicial?.notas || '');
+  const [hayBorradorGuardado, setHayBorradorGuardado] = useState<boolean>(() =>
+    Boolean(!borradorInicial?.editId && borradorTieneContenido(borradorInicial))
+  );
+
+  // Autoguardar borrador en cada tecla para nunca perder el avance si se recarga o cierra por accidente
+  useEffect(() => {
+    if (!modalSeguimientoAbierto) return;
+    const payload: BorradorTesistaModal = {
+      abierto: true,
+      editId: editandoSeg?.id,
+      nombre: formNombre,
+      telefono: formTelefono,
+      correo: formCorreo,
+      enPareja: formEnPareja,
+      nombre2: formNombre2,
+      telefono2: formTelefono2,
+      correo2: formCorreo2,
+      titulo: formTitulo,
+      asesor: formAsesor,
+      presidente: formPresidente,
+      secretario: formSecretario,
+      vocal: formVocal,
+      modalidad: formModalidad,
+      notas: formNotas
+    };
+    const tieneDatos = borradorTieneContenido(payload);
+    try {
+      if (tieneDatos) {
+        localStorage.setItem(BORRADOR_TESISTA_KEY, JSON.stringify(payload));
+      } else {
+        localStorage.removeItem(BORRADOR_TESISTA_KEY);
+      }
+    } catch {}
+    setHayBorradorGuardado(!editandoSeg && tieneDatos);
+  }, [
+    modalSeguimientoAbierto,
+    editandoSeg,
+    formNombre,
+    formTelefono,
+    formCorreo,
+    formEnPareja,
+    formNombre2,
+    formTelefono2,
+    formCorreo2,
+    formTitulo,
+    formAsesor,
+    formPresidente,
+    formSecretario,
+    formVocal,
+    formModalidad,
+    formNotas
+  ]);
+
+  // Aviso del navegador si intenta recargar/cerrar pestaña con datos sin guardar
+  useEffect(() => {
+    if (!modalSeguimientoAbierto) return;
+    const tieneDatos = borradorTieneContenido({
+      nombre: formNombre,
+      telefono: formTelefono,
+      correo: formCorreo,
+      nombre2: formNombre2,
+      telefono2: formTelefono2,
+      correo2: formCorreo2,
+      titulo: formTitulo,
+      asesor: formAsesor,
+      presidente: formPresidente,
+      secretario: formSecretario,
+      vocal: formVocal,
+      notas: formNotas
+    });
+    if (!tieneDatos) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [
+    modalSeguimientoAbierto,
+    formNombre,
+    formTelefono,
+    formCorreo,
+    formNombre2,
+    formTelefono2,
+    formCorreo2,
+    formTitulo,
+    formAsesor,
+    formPresidente,
+    formSecretario,
+    formVocal,
+    formNotas
+  ]);
+
+  const limpiarFormularioTesista = () => {
+    setFormNombre('');
+    setFormTelefono('');
+    setFormCorreo('');
+    setFormEnPareja(false);
+    setFormNombre2('');
+    setFormTelefono2('');
+    setFormCorreo2('');
+    setFormTitulo('');
+    setFormAsesor('');
+    setFormPresidente('');
+    setFormSecretario('');
+    setFormVocal('');
+    setFormModalidad('tesis');
+    setFormNotas('');
+    setHayBorradorGuardado(false);
+    try {
+      localStorage.removeItem(BORRADOR_TESISTA_KEY);
+    } catch {}
+  };
+
+  const cerrarModalSeguimiento = () => {
+    setModalSeguimientoAbierto(false);
+    try {
+      if (editandoSeg) {
+        localStorage.removeItem(BORRADOR_TESISTA_KEY);
+        setHayBorradorGuardado(false);
+      } else {
+        const actual = leerBorradorTesista();
+        if (actual && borradorTieneContenido(actual)) {
+          localStorage.setItem(BORRADOR_TESISTA_KEY, JSON.stringify({ ...actual, abierto: false }));
+          setHayBorradorGuardado(true);
+        } else {
+          localStorage.removeItem(BORRADOR_TESISTA_KEY);
+          setHayBorradorGuardado(false);
+        }
+      }
+    } catch {}
+  };
+
+  const handleAgregarIngenieroDesdeSelector = async (nuevo: { nombre: string; correo: string }) => {
+    const nombreLimpio = sanitizeText(nuevo.nombre.trim());
+    const correoLimpio = sanitizeText(nuevo.correo.trim().toLowerCase());
+    if (!nombreLimpio) return;
+
+    const existente = directorioJurado.find(
+      (ing) =>
+        coincideDocente(ing.nombre, nombreLimpio) ||
+        (correoLimpio && correoLimpio.includes('@') && ing.correo.toLowerCase() === correoLimpio)
+    );
+
+    let actualizados: IngenieroJuradoItem[];
+    if (existente) {
+      actualizados = directorioJurado.map((ing) =>
+        ing.id === existente.id
+          ? {
+              ...ing,
+              nombre: nombreLimpio,
+              correo: correoLimpio || ing.correo
+            }
+          : ing
+      );
+    } else {
+      const nuevoItem: IngenieroJuradoItem = {
+        id: `ing-${Date.now()}`,
+        nombre: nombreLimpio,
+        correo: correoLimpio,
+        especialidad: 'Ingeniería Industrial',
+        categoria: 'Docente UNT',
+        activo: true
+      };
+      actualizados = [nuevoItem, ...directorioJurado];
+    }
+
+    setDirectorioJurado(actualizados);
+    await logisticaSecretariaService.saveDirectorioJurado(actualizados);
+    agregarToast(
+      'success',
+      existente ? 'Docente actualizado' : 'Ingeniero agregado a la lista',
+      correoLimpio ? `${nombreLimpio} (${correoLimpio})` : nombreLimpio
+    );
+  };
 
   const marcarFeedbackGuardado = (id: string) => {
     setGuardadoRecienteId(id);
@@ -408,11 +680,11 @@ export const SecretariaLogisticsPage: React.FC = () => {
     if (item) {
       setEditandoSeg(item);
       setFormNombre(item.tesistaNombre);
-      setFormCodigo(item.codigoMatricula);
+      setFormTelefono(normalizarCelularPeru(item.tesistaTelefono || ''));
       setFormCorreo(item.tesistaCorreo);
-      setFormEnPareja(Boolean(item.tesista2Nombre || item.tesista2Codigo || item.tesista2Correo));
+      setFormEnPareja(Boolean(item.tesista2Nombre || item.tesista2Telefono || item.tesista2Correo));
       setFormNombre2(item.tesista2Nombre || '');
-      setFormCodigo2(item.tesista2Codigo || '');
+      setFormTelefono2(normalizarCelularPeru(item.tesista2Telefono || ''));
       setFormCorreo2(item.tesista2Correo || '');
       setFormTitulo(item.tituloTesis);
       setFormAsesor(item.asesor);
@@ -423,55 +695,63 @@ export const SecretariaLogisticsPage: React.FC = () => {
       setFormNotas(item.notasSecretaria);
     } else {
       setEditandoSeg(null);
-      setFormNombre('');
-      setFormCodigo('');
-      setFormCorreo('');
-      setFormEnPareja(false);
-      setFormNombre2('');
-      setFormCodigo2('');
-      setFormCorreo2('');
-      setFormTitulo('');
-      setFormAsesor('');
-      setFormPresidente('');
-      setFormSecretario('');
-      setFormVocal('');
-      setFormModalidad('tesis');
-      setFormNotas('');
+      const borrador = leerBorradorTesista();
+      if (borrador && !borrador.editId && borradorTieneContenido(borrador)) {
+        setFormNombre(borrador.nombre || '');
+        setFormTelefono(borrador.telefono || '');
+        setFormCorreo(borrador.correo || '');
+        setFormEnPareja(Boolean(borrador.enPareja));
+        setFormNombre2(borrador.nombre2 || '');
+        setFormTelefono2(borrador.telefono2 || '');
+        setFormCorreo2(borrador.correo2 || '');
+        setFormTitulo(borrador.titulo || '');
+        setFormAsesor(borrador.asesor || '');
+        setFormPresidente(borrador.presidente || '');
+        setFormSecretario(borrador.secretario || '');
+        setFormVocal(borrador.vocal || '');
+        setFormModalidad(borrador.modalidad || 'tesis');
+        setFormNotas(borrador.notas || '');
+      } else {
+        limpiarFormularioTesista();
+      }
     }
     setModalSeguimientoAbierto(true);
   };
 
   const handleGuardarSeguimiento = async (e: React.FormEvent) => {
     e.preventDefault();
-    const matriculaDigits = formCodigo.replace(/\D/g, '');
-    if (matriculaDigits.length !== 10) {
+    if (!formNombre.trim() || !formCorreo.trim()) return;
+
+    const tel1 = normalizarCelularPeru(formTelefono);
+    if (tel1.length > 0 && tel1.length !== 9) {
       agregarToast(
         'warning',
-        'Matrícula de 10 dígitos',
-        'El número de matrícula debe tener exactamente 10 dígitos (ej. 1511300223).'
+        'Celular de 9 dígitos',
+        'Ingresa los 9 dígitos del celular (+51 9XXXXXXXX) o déjalo vacío si aún no lo tienes.'
       );
       return;
     }
-    if (!formNombre.trim() || !formCorreo.trim()) return;
 
-    const matricula2Digits = formEnPareja ? formCodigo2.replace(/\D/g, '') : '';
-    if (formEnPareja && matricula2Digits.length > 0 && matricula2Digits.length !== 10) {
+    const tel2 = formEnPareja ? normalizarCelularPeru(formTelefono2) : '';
+    if (formEnPareja && tel2.length > 0 && tel2.length !== 9) {
       agregarToast(
         'warning',
-        'Matrícula del 2.º tesista',
-        'Si ingresas matrícula para el 2.º tesista, debe tener exactamente 10 dígitos.'
+        'Celular del 2.º tesista',
+        'Si ingresas celular para el 2.º tesista, debe tener 9 dígitos (+51 9XXXXXXXX).'
       );
       return;
     }
 
     const nuevo: SeguimientoTesisItem = {
       id: editandoSeg ? editandoSeg.id : `seg-${Date.now()}`,
-      codigoMatricula: matriculaDigits,
+      codigoMatricula: editandoSeg?.codigoMatricula || '',
       tesistaNombre: sanitizeText(formNombre.trim()),
       tesistaCorreo: sanitizeText(formCorreo.trim().toLowerCase()),
+      tesistaTelefono: tel1 || undefined,
       tesista2Nombre: formEnPareja && formNombre2.trim() ? sanitizeText(formNombre2.trim()) : undefined,
-      tesista2Codigo: formEnPareja && matricula2Digits.length === 10 ? matricula2Digits : undefined,
+      tesista2Codigo: editandoSeg?.tesista2Codigo,
       tesista2Correo: formEnPareja && formCorreo2.trim() ? sanitizeText(formCorreo2.trim().toLowerCase()) : undefined,
+      tesista2Telefono: formEnPareja && tel2 ? tel2 : undefined,
       modalidadTrabajo: formModalidad,
       tituloTesis: sanitizeText(formTitulo.trim() || 'Trabajo de Tesis'),
       lineaInvestigacion: editandoSeg?.lineaInvestigacion || 'Ingeniería Industrial',
@@ -561,6 +841,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
       ).catch(() => {});
     }
 
+    limpiarFormularioTesista();
     setModalSeguimientoAbierto(false);
     marcarFeedbackGuardado(nuevo.id);
     logisticaSecretariaService.notificarCambioEtapaAutomatico(nuevo).catch(() => { });
@@ -1488,8 +1769,10 @@ export const SecretariaLogisticsPage: React.FC = () => {
       return (
         s.tesistaNombre.toLowerCase().includes(q) ||
         (s.tesista2Nombre || '').toLowerCase().includes(q) ||
-        s.codigoMatricula.toLowerCase().includes(q) ||
-        (s.tesista2Codigo || '').toLowerCase().includes(q) ||
+        (s.tesistaTelefono || '').toLowerCase().includes(q) ||
+        (s.tesista2Telefono || '').toLowerCase().includes(q) ||
+        s.tesistaCorreo.toLowerCase().includes(q) ||
+        (s.tesista2Correo || '').toLowerCase().includes(q) ||
         s.tituloTesis.toLowerCase().includes(q) ||
         s.asesor.toLowerCase().includes(q)
       );
@@ -1780,7 +2063,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                   type="text"
                   value={busquedaSeg}
                   onChange={(e) => setBusquedaSeg(e.target.value)}
-                  placeholder="Buscar matrícula (10 dígitos), tesista o título..."
+                  placeholder="Buscar tesista, celular, correo o título..."
                   className="w-full pl-10 pr-8 py-2.5 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#082F64] focus:outline-hidden font-medium"
                 />
                 {busquedaSeg && (
@@ -1846,7 +2129,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#082F64] hover:bg-[#0C4D96] text-white text-xs font-bold shadow-xs cursor-pointer shrink-0"
               >
                 <Plus className="w-4 h-4 text-amber-300" />
-                <span>Nuevo Tesista</span>
+                <span>{hayBorradorGuardado ? 'Continuar borrador' : 'Nuevo Tesista'}</span>
               </button>
             </div>
           </div>
@@ -1857,7 +2140,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-[#082F64] text-white text-[11px] uppercase tracking-wider">
-                    <th className="py-3 px-3.5 font-extrabold">Tesista / Matrícula</th>
+                    <th className="py-3 px-3.5 font-extrabold">Tesista / Celular</th>
                     <th className="py-3 px-3.5 font-extrabold min-w-[240px]">Trabajo y Jurado</th>
                     <th className="py-3 px-3.5 font-extrabold min-w-[250px]">Resultado Sustentación</th>
                     <th className="py-3 px-3.5 font-extrabold text-right">Acciones</th>
@@ -1884,7 +2167,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                         key={item.id}
                         className={`hover:bg-blue-50/30 transition-colors ${rowAccent}`}
                       >
-                        {/* Columna 1: Tesista(s) + Matrícula 10 dígitos (soporta 1 o 2 tesistas en pareja) */}
+                        {/* Columna 1: Tesista(s) + Celular +51 y Correo (soporta 1 o 2 tesistas en pareja) */}
                         <td className="py-3.5 px-3.5 align-top">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="font-black text-slate-900 text-xs leading-snug">
@@ -1896,9 +2179,18 @@ export const SecretariaLogisticsPage: React.FC = () => {
                               </span>
                             )}
                           </div>
-                          <div className="mt-1 inline-flex items-center px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono font-bold text-[11px] text-[#082F64]">
-                            {item.codigoMatricula}
-                          </div>
+                          {item.tesistaTelefono && (
+                            <a
+                              href={`https://wa.me/51${normalizarCelularPeru(item.tesistaTelefono)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Abrir WhatsApp"
+                              className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 font-mono font-bold text-[11px] text-emerald-800 transition-colors"
+                            >
+                              <Phone className="w-3 h-3 shrink-0" />
+                              <span>{formatearCelularPeru(item.tesistaTelefono)}</span>
+                            </a>
+                          )}
                           <div className="text-[11px] font-mono text-slate-500 truncate max-w-[180px] mt-0.5">
                             {item.tesistaCorreo}
                           </div>
@@ -1908,10 +2200,17 @@ export const SecretariaLogisticsPage: React.FC = () => {
                               <div className="font-bold text-slate-800 text-xs leading-snug">
                                 {item.tesista2Nombre}
                               </div>
-                              {item.tesista2Codigo && (
-                                <div className="mt-0.5 inline-flex items-center px-2 py-0.5 rounded bg-sky-50 border border-sky-200 font-mono font-bold text-[10px] text-sky-900">
-                                  {item.tesista2Codigo}
-                                </div>
+                              {item.tesista2Telefono && (
+                                <a
+                                  href={`https://wa.me/51${normalizarCelularPeru(item.tesista2Telefono)}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="Abrir WhatsApp"
+                                  className="mt-0.5 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 font-mono font-bold text-[10px] text-emerald-800 transition-colors"
+                                >
+                                  <Phone className="w-2.5 h-2.5 shrink-0" />
+                                  <span>{formatearCelularPeru(item.tesista2Telefono)}</span>
+                                </a>
                               )}
                               {item.tesista2Correo && (
                                 <div className="text-[11px] font-mono text-slate-500 truncate max-w-[180px] mt-0.5">
@@ -3929,6 +4228,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                     onChange={setCalPresidente}
                     options={directorioJurado}
                     excludeNames={[calSecretario, calVocal, calAsesor]}
+                    onAgregarNuevo={handleAgregarIngenieroDesdeSelector}
                     placeholder="Elegir o escribir Jurado 1..."
                   />
                 </div>
@@ -3939,6 +4239,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                     onChange={setCalSecretario}
                     options={directorioJurado}
                     excludeNames={[calPresidente, calVocal, calAsesor]}
+                    onAgregarNuevo={handleAgregarIngenieroDesdeSelector}
                     placeholder="Elegir o escribir Jurado 2..."
                   />
                 </div>
@@ -3949,6 +4250,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                     onChange={setCalVocal}
                     options={directorioJurado}
                     excludeNames={[calPresidente, calSecretario, calAsesor]}
+                    onAgregarNuevo={handleAgregarIngenieroDesdeSelector}
                     placeholder="Elegir o escribir Jurado 3..."
                   />
                 </div>
@@ -3959,6 +4261,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                     onChange={setCalAsesor}
                     options={directorioJurado}
                     excludeNames={[calPresidente, calSecretario, calVocal]}
+                    onAgregarNuevo={handleAgregarIngenieroDesdeSelector}
                     accent="blue"
                     placeholder="Elegir o escribir Asesor..."
                   />
@@ -4068,23 +4371,32 @@ export const SecretariaLogisticsPage: React.FC = () => {
         </div>
       )}
 
-      {/* MODAL PARA AGREGAR / EDITAR TESISTA */}
+      {/* MODAL PARA AGREGAR / EDITAR TESISTA (protegido contra cierre accidental + autoguardado) */}
       {modalSeguimientoAbierto && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in"
-          onClick={() => setModalSeguimientoAbierto(false)}
         >
           <div
             className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[92vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
           >
             <div className="p-4 bg-[#082F64] text-white flex items-center justify-between rounded-t-2xl sticky top-0 z-10">
-              <h3 className="text-sm font-bold">
-                {editandoSeg ? 'Editar Tesista' : 'Nuevo Tesista'}
-              </h3>
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-bold">
+                  {editandoSeg ? 'Editar Tesista' : 'Nuevo Tesista'}
+                </h3>
+                {!editandoSeg && hayBorradorGuardado && (
+                  <button
+                    type="button"
+                    onClick={limpiarFormularioTesista}
+                    className="px-2 py-0.5 rounded-lg bg-white/15 hover:bg-white/25 text-[10px] font-bold text-amber-200 cursor-pointer"
+                  >
+                    Limpiar
+                  </button>
+                )}
+              </div>
               <button
                 type="button"
-                onClick={() => setModalSeguimientoAbierto(false)}
+                onClick={cerrarModalSeguimiento}
                 className="p-1 text-white/80 hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -4094,29 +4406,32 @@ export const SecretariaLogisticsPage: React.FC = () => {
             <form onSubmit={handleGuardarSeguimiento} className="p-5 space-y-3 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
-                    N° Matrícula (10 dígitos):
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={10}
-                    required
-                    value={formCodigo}
-                    onChange={(e) => setFormCodigo(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                    placeholder="1511300223"
-                    className="w-full p-2 rounded-xl border border-slate-300 font-mono font-bold"
-                  />
-                </div>
-                <div>
                   <label className="block font-bold text-slate-700 mb-1">Nombre del Tesista:</label>
                   <input
                     type="text"
                     required
                     value={formNombre}
                     onChange={(e) => setFormNombre(e.target.value)}
-                    className="w-full p-2 rounded-xl border border-slate-300"
+                    placeholder="Apellidos y nombres"
+                    className="w-full p-2 rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400"
                   />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Celular (+51):</label>
+                  <div className="flex items-center rounded-xl border border-slate-300 bg-white overflow-hidden focus-within:border-[#082F64]">
+                    <span className="px-2 py-2 bg-slate-100 border-r border-slate-200 font-mono font-bold text-slate-600 shrink-0">
+                      +51
+                    </span>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={9}
+                      value={formTelefono}
+                      onChange={(e) => setFormTelefono(normalizarCelularPeru(e.target.value))}
+                      placeholder="948123456"
+                      className="w-full p-2 bg-transparent font-mono font-bold text-slate-900 placeholder:text-slate-400 focus:outline-hidden min-w-0"
+                    />
+                  </div>
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Correo:</label>
@@ -4126,7 +4441,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                     value={formCorreo}
                     onChange={(e) => setFormCorreo(e.target.value)}
                     placeholder="alumno@unitru.edu.pe"
-                    className="w-full p-2 rounded-xl border border-slate-300 font-mono"
+                    className="w-full p-2 rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 font-mono"
                   />
                 </div>
               </div>
@@ -4152,28 +4467,31 @@ export const SecretariaLogisticsPage: React.FC = () => {
               {formEnPareja && (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-xl bg-sky-50/70 border border-sky-200 animate-in fade-in">
                   <div>
-                    <label className="block font-bold text-sky-950 mb-1">
-                      Matrícula 2 (10 dígitos):
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={10}
-                      value={formCodigo2}
-                      onChange={(e) => setFormCodigo2(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                      placeholder="1511300998"
-                      className="w-full p-2 rounded-xl border border-sky-200 bg-white font-mono font-bold"
-                    />
-                  </div>
-                  <div>
                     <label className="block font-bold text-sky-950 mb-1">Nombre Tesista 2:</label>
                     <input
                       type="text"
                       value={formNombre2}
                       onChange={(e) => setFormNombre2(e.target.value)}
                       placeholder="Apellidos y nombres"
-                      className="w-full p-2 rounded-xl border border-sky-200 bg-white"
+                      className="w-full p-2 rounded-xl border border-sky-200 bg-white text-slate-900 placeholder:text-slate-400"
                     />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-sky-950 mb-1">Celular 2 (+51):</label>
+                    <div className="flex items-center rounded-xl border border-sky-200 bg-white overflow-hidden focus-within:border-[#082F64]">
+                      <span className="px-2 py-2 bg-sky-100/70 border-r border-sky-200 font-mono font-bold text-sky-900 shrink-0">
+                        +51
+                      </span>
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={9}
+                        value={formTelefono2}
+                        onChange={(e) => setFormTelefono2(normalizarCelularPeru(e.target.value))}
+                        placeholder="948123456"
+                        className="w-full p-2 bg-transparent font-mono font-bold text-slate-900 placeholder:text-slate-400 focus:outline-hidden min-w-0"
+                      />
+                    </div>
                   </div>
                   <div>
                     <label className="block font-bold text-sky-950 mb-1">Correo Tesista 2:</label>
@@ -4182,7 +4500,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                       value={formCorreo2}
                       onChange={(e) => setFormCorreo2(e.target.value)}
                       placeholder="tesista2@unitru.edu.pe"
-                      className="w-full p-2 rounded-xl border border-sky-200 bg-white font-mono"
+                      className="w-full p-2 rounded-xl border border-sky-200 bg-white text-slate-900 placeholder:text-slate-400 font-mono"
                     />
                   </div>
                 </div>
@@ -4194,7 +4512,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                   <select
                     value={formModalidad}
                     onChange={(e) => setFormModalidad(e.target.value as ModalidadTrabajoId)}
-                    className="w-full p-2 rounded-xl border border-slate-300 bg-white font-semibold"
+                    className="w-full p-2 rounded-xl border border-slate-300 bg-white text-slate-900 font-semibold"
                   >
                     <option value="tesis">Trabajo de Tesis</option>
                     <option value="suficiencia">Suficiencia Profesional</option>
@@ -4209,7 +4527,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                     required
                     value={formTitulo}
                     onChange={(e) => setFormTitulo(e.target.value)}
-                    className="w-full p-2 rounded-xl border border-slate-300"
+                    className="w-full p-2 rounded-xl border border-slate-300 bg-white text-slate-900"
                   />
                 </div>
               </div>
@@ -4222,6 +4540,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                     onChange={setFormPresidente}
                     options={directorioJurado}
                     excludeNames={[formSecretario, formVocal, formAsesor]}
+                    onAgregarNuevo={handleAgregarIngenieroDesdeSelector}
                     placeholder="Elegir o escribir Jurado 1..."
                   />
                 </div>
@@ -4232,6 +4551,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                     onChange={setFormSecretario}
                     options={directorioJurado}
                     excludeNames={[formPresidente, formVocal, formAsesor]}
+                    onAgregarNuevo={handleAgregarIngenieroDesdeSelector}
                     placeholder="Elegir o escribir Jurado 2..."
                   />
                 </div>
@@ -4242,6 +4562,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                     onChange={setFormVocal}
                     options={directorioJurado}
                     excludeNames={[formPresidente, formSecretario, formAsesor]}
+                    onAgregarNuevo={handleAgregarIngenieroDesdeSelector}
                     placeholder="Elegir o escribir Jurado 3..."
                   />
                 </div>
@@ -4252,6 +4573,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                     onChange={setFormAsesor}
                     options={directorioJurado}
                     excludeNames={[formPresidente, formSecretario, formVocal]}
+                    onAgregarNuevo={handleAgregarIngenieroDesdeSelector}
                     accent="blue"
                     placeholder="Elegir o escribir Asesor..."
                   />
@@ -4264,14 +4586,14 @@ export const SecretariaLogisticsPage: React.FC = () => {
                   rows={2}
                   value={formNotas}
                   onChange={(e) => setFormNotas(e.target.value)}
-                  className="w-full p-2 rounded-xl border border-slate-300"
+                  className="w-full p-2 rounded-xl border border-slate-300 bg-white text-slate-900"
                 />
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setModalSeguimientoAbierto(false)}
+                  onClick={cerrarModalSeguimiento}
                   className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-semibold cursor-pointer"
                 >
                   Cancelar
