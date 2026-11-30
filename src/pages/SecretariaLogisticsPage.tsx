@@ -433,7 +433,8 @@ export const SecretariaLogisticsPage: React.FC = () => {
       const nuevasSust = sustentaciones.filter(
         (s) =>
           s.tesistaId !== confirmarEliminar.id &&
-          s.tesistaCorreo.toLowerCase() !== confirmarEliminar.correo.toLowerCase()
+          (!confirmarEliminar.correo ||
+            s.tesistaCorreo.toLowerCase() !== confirmarEliminar.correo.toLowerCase())
       );
       setSustentaciones(nuevasSust);
       await logisticaSecretariaService.saveSustentacionesJueves(nuevasSust);
@@ -724,27 +725,13 @@ export const SecretariaLogisticsPage: React.FC = () => {
 
   const handleGuardarSeguimiento = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formNombre.trim() || !formCorreo.trim()) return;
+    if (!formNombre.trim()) {
+      agregarToast('warning', 'Falta el nombre', 'Ingresa el nombre del tesista para guardar.');
+      return;
+    }
 
     const tel1 = normalizarCelularPeru(formTelefono);
-    if (tel1.length > 0 && tel1.length !== 9) {
-      agregarToast(
-        'warning',
-        'Celular de 9 dígitos',
-        'Ingresa los 9 dígitos del celular (+51 9XXXXXXXX) o déjalo vacío si aún no lo tienes.'
-      );
-      return;
-    }
-
     const tel2 = formEnPareja ? normalizarCelularPeru(formTelefono2) : '';
-    if (formEnPareja && tel2.length > 0 && tel2.length !== 9) {
-      agregarToast(
-        'warning',
-        'Celular del 2.º tesista',
-        'Si ingresas celular para el 2.º tesista, debe tener 9 dígitos (+51 9XXXXXXXX).'
-      );
-      return;
-    }
 
     const nuevo: SeguimientoTesisItem = {
       id: editandoSeg ? editandoSeg.id : `seg-${Date.now()}`,
@@ -3595,10 +3582,10 @@ export const SecretariaLogisticsPage: React.FC = () => {
                   {seguimientos
                     .flatMap((s) => {
                       const items = [
-                        { key: `${s.id}-1`, nombre: s.tesistaNombre, correo: s.tesistaCorreo, pareja: Boolean(s.tesista2Nombre) }
+                        { key: `${s.id}-1`, nombre: s.tesistaNombre, correo: s.tesistaCorreo || '', pareja: Boolean(s.tesista2Nombre) }
                       ];
-                      if (s.tesista2Nombre && s.tesista2Correo) {
-                        items.push({ key: `${s.id}-2`, nombre: s.tesista2Nombre, correo: s.tesista2Correo, pareja: true });
+                      if (s.tesista2Nombre) {
+                        items.push({ key: `${s.id}-2`, nombre: s.tesista2Nombre, correo: s.tesista2Correo || '', pareja: true });
                       }
                       return items;
                     })
@@ -3609,19 +3596,26 @@ export const SecretariaLogisticsPage: React.FC = () => {
                         t.correo.toLowerCase().includes(busquedaTesistaCheck.toLowerCase())
                     )
                     .map((t) => {
-                      const correoLow = t.correo.toLowerCase();
-                      const marcado = tesistasChecks.includes(correoLow);
+                      const correoLow = t.correo.trim().toLowerCase();
+                      const tieneCorreo = correoLow.includes('@');
+                      const marcado = tieneCorreo && tesistasChecks.includes(correoLow);
                       return (
                         <div
                           key={t.key}
                           className={`flex items-center justify-between p-2.5 text-xs ${marcado ? 'bg-blue-50/80' : 'hover:bg-slate-50'
                             }`}
                         >
-                          <label className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
+                          <label
+                            className={`flex items-center gap-2.5 min-w-0 flex-1 ${
+                              tieneCorreo ? 'cursor-pointer' : 'cursor-default'
+                            }`}
+                          >
                             <input
                               type="checkbox"
+                              disabled={!tieneCorreo}
                               checked={marcado}
                               onChange={(e) => {
+                                if (!tieneCorreo) return;
                                 if (e.target.checked) {
                                   setTesistasChecks((prev) =>
                                     Array.from(new Set([...prev, correoLow]))
@@ -3630,7 +3624,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                                   setTesistasChecks((prev) => prev.filter((c) => c !== correoLow));
                                 }
                               }}
-                              className="w-4 h-4 rounded text-unt-blue cursor-pointer"
+                              className="w-4 h-4 rounded text-unt-blue cursor-pointer disabled:opacity-40"
                             />
                             <div className="min-w-0">
                               <div className="font-bold text-slate-900 truncate flex items-center gap-1.5">
@@ -3641,8 +3635,12 @@ export const SecretariaLogisticsPage: React.FC = () => {
                                   </span>
                                 )}
                               </div>
-                              <div className="font-mono text-[11px] text-unt-blue truncate">
-                                {t.correo}
+                              <div
+                                className={`font-mono text-[11px] truncate ${
+                                  tieneCorreo ? 'text-unt-blue' : 'text-amber-600'
+                                }`}
+                              >
+                                {tieneCorreo ? t.correo : 'Sin correo registrado'}
                               </div>
                             </div>
                           </label>
@@ -4435,7 +4433,9 @@ export const SecretariaLogisticsPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Celular (+51):</label>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Celular (+51) <span className="text-[10px] font-normal text-slate-400">(opcional)</span>:
+                  </label>
                   <div className="flex items-center rounded-xl border border-slate-300 bg-white overflow-hidden focus-within:border-[#082F64]">
                     <span className="px-2 py-2 bg-slate-100 border-r border-slate-200 font-mono font-bold text-slate-600 shrink-0">
                       +51
@@ -4452,10 +4452,11 @@ export const SecretariaLogisticsPage: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Correo:</label>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Correo <span className="text-[10px] font-normal text-slate-400">(opcional)</span>:
+                  </label>
                   <input
                     type="email"
-                    required
                     value={formCorreo}
                     onChange={(e) => setFormCorreo(e.target.value)}
                     placeholder="alumno@unitru.edu.pe"
