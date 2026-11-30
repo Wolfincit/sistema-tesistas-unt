@@ -82,35 +82,68 @@ const normalizarClavePersona = (val: string): string =>
     .replace(/\s+/g, ' ')
     .trim();
 
+const NUEVOS_OFICIALES_KEY = 'unt_dir_nuevos_oficiales_v1';
+
 export function mergeDirectorioOficial(
   actuales: IngenieroJuradoItem[]
 ): { merged: IngenieroJuradoItem[]; changed: boolean } {
   const lista = Array.isArray(actuales) ? actuales : [];
-  // Si ya contiene docentes oficiales del catálogo UNT (ing-unt-*), respetar cambios de Secretaría
-  // y completar únicamente correos vacíos que ahora estén confirmados en el catálogo oficial
-  const yaSembrado = lista.some((item) => String(item?.id || '').startsWith('ing-unt-'));
-  if (yaSembrado) {
-    const mapaOficial = new Map(INITIAL_DIRECTORIO_JURADO.map((of) => [of.id, of]));
-    let backfilled = false;
-    const actualizados = lista.map((item) => {
-      if (!String(item?.correo || '').trim()) {
-        const oficial = mapaOficial.get(item.id);
-        if (oficial?.correo) {
-          backfilled = true;
-          return { ...item, correo: oficial.correo };
-        }
-      }
-      return item;
-    });
-    return { merged: actualizados, changed: backfilled };
-  }
-
   const correosExistentes = new Set(
     lista.map((i) => String(i?.correo || '').trim().toLowerCase()).filter(Boolean)
   );
   const nombresExistentes = new Set(
     lista.map((i) => normalizarClavePersona(i?.nombre || '')).filter(Boolean)
   );
+
+  // Si ya contiene docentes oficiales del catálogo UNT (ing-unt-*), respetar cambios de Secretaría,
+  // completar correos vacíos confirmados y añadir nuevos ingresos oficiales (ej. ing-unt-26) una sola vez
+  const yaSembrado = lista.some((item) => String(item?.id || '').startsWith('ing-unt-'));
+  if (yaSembrado) {
+    const mapaOficial = new Map(INITIAL_DIRECTORIO_JURADO.map((of) => [of.id, of]));
+    let changed = false;
+    const actualizados = lista.map((item) => {
+      if (!String(item?.correo || '').trim()) {
+        const oficial = mapaOficial.get(item.id);
+        if (oficial?.correo) {
+          changed = true;
+          return { ...item, correo: oficial.correo };
+        }
+      }
+      return item;
+    });
+
+    let yaAgregados: string[] = [];
+    try {
+      const rawFlags = localStorage.getItem(NUEVOS_OFICIALES_KEY);
+      yaAgregados = rawFlags ? JSON.parse(rawFlags) : [];
+    } catch {}
+
+    const idsPresentes = new Set(actualizados.map((i) => i.id));
+    const nuevosPendientes = INITIAL_DIRECTORIO_JURADO.filter((of) => {
+      const num = parseInt(of.id.replace('ing-unt-', ''), 10);
+      if (Number.isNaN(num) || num < 26) return false;
+      if (yaAgregados.includes(of.id) || idsPresentes.has(of.id)) return false;
+      const correoLow = of.correo.trim().toLowerCase();
+      const nombreNorm = normalizarClavePersona(of.nombre);
+      if (correoLow && correosExistentes.has(correoLow)) return false;
+      if (nombreNorm && nombresExistentes.has(nombreNorm)) return false;
+      return true;
+    });
+
+    if (nuevosPendientes.length > 0) {
+      changed = true;
+      actualizados.push(...nuevosPendientes);
+      actualizados.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+      try {
+        localStorage.setItem(
+          NUEVOS_OFICIALES_KEY,
+          JSON.stringify(Array.from(new Set([...yaAgregados, ...nuevosPendientes.map((n) => n.id)])))
+        );
+      } catch {}
+    }
+
+    return { merged: actualizados, changed };
+  }
 
   const faltantes = INITIAL_DIRECTORIO_JURADO.filter((oficial) => {
     const correo = oficial.correo.trim().toLowerCase();

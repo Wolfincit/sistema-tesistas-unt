@@ -401,6 +401,14 @@ export const INITIAL_DIRECTORIO_JURADO: IngenieroJuradoItem[] = [
     activo: true
   },
   {
+    id: 'ing-unt-26',
+    nombre: 'Dr. Luis Alberto Benites Gutiérrez',
+    correo: 'lbenites@unitru.edu.pe',
+    especialidad: 'Ingeniería Industrial',
+    categoria: 'Docente UNT',
+    activo: true
+  },
+  {
     id: 'ing-unt-13',
     nombre: 'Ms. Luis Antonio Jara Llajaruna',
     correo: 'ljaral@unitru.edu.pe',
