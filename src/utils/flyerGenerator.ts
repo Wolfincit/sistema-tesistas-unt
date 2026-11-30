@@ -11,6 +11,11 @@
 export type TipoFlyerInvitacion = 'normal' | 'reprogramacion' | 'agradecimiento';
 export type GeneroBachiller = 'femenino' | 'masculino';
 
+import {
+  formatearMayusculas,
+  formatearNombreDocenteTitleCase
+} from './textFormatters';
+
 export interface FlyerSustentacionInput {
   tipo?: TipoFlyerInvitacion;
   modalidad?: 'tesis' | 'suficiencia';
@@ -645,7 +650,8 @@ export async function generarFlyerOficialPng(data: FlyerSustentacionInput): Prom
   }
 
   // Estampar Director de Escuela dinámico (centrado en la barra inferior)
-  const dirNombre = String(data.directorNombre || DEFAULT_DIRECTOR_NOMBRE).trim();
+  const dirNombre =
+    formatearNombreDocenteTitleCase(data.directorNombre) || DEFAULT_DIRECTOR_NOMBRE;
   const dirCargo = String(data.directorCargo || DEFAULT_DIRECTOR_CARGO).trim();
   ctx.textAlign = 'center';
   ctx.fillStyle = '#10107A';
@@ -861,11 +867,11 @@ export async function generarFlyerOficialPng(data: FlyerSustentacionInput): Prom
     );
   }
 
-  // 5. JURADO EVALUADOR (3 miembros junto a cada flechita » de la plantilla real)
+  // 5. JURADO EVALUADOR (3 miembros junto a cada flechita » — Mayúsculas y Minúsculas)
   const jurados = [
-    data.juradoPresidente || 'Por confirmar',
-    data.juradoSecretario || 'Por confirmar',
-    data.juradoVocal || 'Por confirmar'
+    formatearNombreDocenteTitleCase(data.juradoPresidente) || 'Por confirmar',
+    formatearNombreDocenteTitleCase(data.juradoSecretario) || 'Por confirmar',
+    formatearNombreDocenteTitleCase(data.juradoVocal) || 'Por confirmar'
   ];
   jurados.forEach((nombre, i) => {
     drawFittedSingleLine(
@@ -882,10 +888,10 @@ export async function generarFlyerOficialPng(data: FlyerSustentacionInput): Prom
     );
   });
 
-  // 6. ASESOR (junto a la flechita » inferior)
+  // 6. ASESOR (junto a la flechita » inferior — Mayúsculas y Minúsculas)
   drawFittedSingleLine(
     ctx,
-    data.asesor || 'Por confirmar',
+    formatearNombreDocenteTitleCase(data.asesor) || 'Por confirmar',
     coords.asesorX,
     coords.asesorY,
     W - coords.asesorX - 40,
@@ -922,7 +928,7 @@ export function construirTextoWhatsAppDocentes(data: FlyerSustentacionInput): st
     : '📢 *INVITACIÓN A SUSTENTACIÓN DE TESIS — ING. INDUSTRIAL UNT*';
 
   const bachilleres = [data.tesistaNombre, data.segundoBachiller]
-    .map((s) => String(s || '').trim())
+    .map((s) => formatearMayusculas(s))
     .filter(Boolean)
     .join(' / ');
 
@@ -934,13 +940,13 @@ export function construirTextoWhatsAppDocentes(data: FlyerSustentacionInput): st
     `📍 *Lugar:* ${data.lugar || 'Auditorio de la Escuela de Ingeniería Industrial'}`,
     '',
     `🎓 *Bachiller:* ${bachilleres}`,
-    `📄 *Tesis:* "${data.tituloTesis}"`,
+    `📄 *Tesis:* "${formatearMayusculas(data.tituloTesis)}"`,
     '',
     '👨‍🏫 *Jurado Evaluador:*',
-    `• ${data.juradoPresidente || 'Por confirmar'}`,
-    `• ${data.juradoSecretario || 'Por confirmar'}`,
-    `• ${data.juradoVocal || 'Por confirmar'}`,
-    ...(data.asesor ? [`• *Asesor:* ${data.asesor}`] : []),
+    `• ${formatearNombreDocenteTitleCase(data.juradoPresidente) || 'Por confirmar'}`,
+    `• ${formatearNombreDocenteTitleCase(data.juradoSecretario) || 'Por confirmar'}`,
+    `• ${formatearNombreDocenteTitleCase(data.juradoVocal) || 'Por confirmar'}`,
+    ...(data.asesor ? [`• *Asesor:* ${formatearNombreDocenteTitleCase(data.asesor)}`] : []),
     '',
     '_Enviado desde el Sistema de Secretaría — Escuela Profesional de Ingeniería Industrial UNT._'
   ].join('\n');

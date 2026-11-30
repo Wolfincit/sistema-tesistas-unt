@@ -1,4 +1,8 @@
 import { ModalidadTrabajoId } from '../data/mockLogisticaSecretaria';
+import {
+  formatearMayusculas,
+  formatearNombreDocenteTitleCase
+} from './textFormatters';
 
 export interface PlantillaMensajeInput {
   modalidad: ModalidadTrabajoId; // 'tesis' | 'suficiencia'
@@ -127,10 +131,10 @@ export function generarCorreoJuradosOficial(input: PlantillaMensajeInput): {
   const { minuscula: fechaLarga } = formatearFechaLargaEs(input.fechaIso);
   const hora = normalizarHoraOficial(input.horaTexto);
   const lugarConArt = formatearLugarConArticulo(input.lugar);
-  const titulo = (input.tituloTesis || '').trim().toUpperCase();
+  const titulo = formatearMayusculas(input.tituloTesis);
 
   const docentesLista = [input.jurado1, input.jurado2, input.jurado3, input.asesor]
-    .map((d) => String(d || '').trim())
+    .map((d) => formatearNombreDocenteTitleCase(d))
     .filter(Boolean);
 
   const modalidadEtiqueta = esSuficiencia
@@ -267,11 +271,11 @@ export function generarWhatsappDocentesOficial(input: PlantillaMensajeInput): st
   const lugar = (input.lugar || 'Auditorio de la Escuela de Ingeniería Industrial').trim();
 
   const juradosLineas = [input.jurado1, input.jurado2, input.jurado3]
-    .map((d) => String(d || '').trim())
+    .map((d) => formatearNombreDocenteTitleCase(d))
     .filter(Boolean)
     .map((d) => `• ${d}`);
 
-  const asesorLimpio = String(input.asesor || '').trim();
+  const asesorLimpio = formatearNombreDocenteTitleCase(input.asesor);
   if (asesorLimpio) {
     juradosLineas.push(`• ${asesorLimpio} (Asesor)`);
   }
@@ -284,7 +288,8 @@ export function generarWhatsappDocentesOficial(input: PlantillaMensajeInput): st
     ? `los Bachilleres ${nombresMayus}`
     : `el/la Bachiller ${nombresMayus}`;
 
-  const directorNombre = (input.directorNombre || 'Ms. ANGEL HERNÁNDEZ MOLINA').trim();
+  const directorNombre =
+    formatearNombreDocenteTitleCase(input.directorNombre) || 'Ms. Ángel Hernández Molina';
   const directorCargo = (input.directorCargo || 'Director (E) de Escuela').trim();
 
   return `Estimados docentes:

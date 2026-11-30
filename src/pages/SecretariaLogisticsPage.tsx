@@ -27,6 +27,10 @@ import {
   generarWhatsappDocentesOficial,
   PlantillaMensajeInput
 } from '../utils/officialMessageTemplates';
+import {
+  formatearMayusculas,
+  formatearNombreDocenteTitleCase
+} from '../utils/textFormatters';
 import { SecretariaHoyTab } from '../components/secretaria/SecretariaHoyTab';
 import { IngenieroCombobox } from '../components/secretaria/IngenieroCombobox';
 import { InstruccionesSustentacionPage } from './InstruccionesSustentacionPage';
@@ -627,7 +631,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
   };
 
   const handleAgregarIngenieroDesdeSelector = async (nuevo: { nombre: string; correo: string }) => {
-    const nombreLimpio = sanitizeText(nuevo.nombre.trim());
+    const nombreLimpio = formatearNombreDocenteTitleCase(sanitizeText(nuevo.nombre));
     const correoLimpio = sanitizeText(nuevo.correo.trim().toLowerCase());
     if (!nombreLimpio) return;
 
@@ -745,20 +749,20 @@ export const SecretariaLogisticsPage: React.FC = () => {
     const nuevo: SeguimientoTesisItem = {
       id: editandoSeg ? editandoSeg.id : `seg-${Date.now()}`,
       codigoMatricula: editandoSeg?.codigoMatricula || '',
-      tesistaNombre: sanitizeText(formNombre.trim()),
+      tesistaNombre: formatearMayusculas(sanitizeText(formNombre)),
       tesistaCorreo: sanitizeText(formCorreo.trim().toLowerCase()),
       tesistaTelefono: tel1 || undefined,
-      tesista2Nombre: formEnPareja && formNombre2.trim() ? sanitizeText(formNombre2.trim()) : undefined,
+      tesista2Nombre: formEnPareja && formNombre2.trim() ? formatearMayusculas(sanitizeText(formNombre2)) : undefined,
       tesista2Codigo: editandoSeg?.tesista2Codigo,
       tesista2Correo: formEnPareja && formCorreo2.trim() ? sanitizeText(formCorreo2.trim().toLowerCase()) : undefined,
       tesista2Telefono: formEnPareja && tel2 ? tel2 : undefined,
       modalidadTrabajo: formModalidad,
-      tituloTesis: sanitizeText(formTitulo.trim() || 'Trabajo de Tesis'),
+      tituloTesis: formatearMayusculas(sanitizeText(formTitulo)) || 'TRABAJO DE TESIS',
       lineaInvestigacion: editandoSeg?.lineaInvestigacion || 'Ingeniería Industrial',
-      asesor: sanitizeText(formAsesor.trim()),
-      juradoPresidente: sanitizeText(formPresidente.trim()),
-      juradoSecretario: sanitizeText(formSecretario.trim()),
-      juradoVocal: sanitizeText(formVocal.trim()),
+      asesor: formatearNombreDocenteTitleCase(sanitizeText(formAsesor)),
+      juradoPresidente: formatearNombreDocenteTitleCase(sanitizeText(formPresidente)),
+      juradoSecretario: formatearNombreDocenteTitleCase(sanitizeText(formSecretario)),
+      juradoVocal: formatearNombreDocenteTitleCase(sanitizeText(formVocal)),
       estacionActual: editandoSeg?.estacionActual || 4,
       resultadoTesista1: editandoSeg?.resultadoTesista1 || 'pendiente',
       resultadoTesista2:
@@ -1621,23 +1625,31 @@ export const SecretariaLogisticsPage: React.FC = () => {
       return false;
     }
 
+    const t1Mayus = formatearMayusculas(sanitizeText(calTesistaNombre));
+    const t2Mayus = calTesista2Nombre.trim() ? formatearMayusculas(sanitizeText(calTesista2Nombre)) : undefined;
+    const tituloMayus = formatearMayusculas(sanitizeText(calTituloTesis));
+    const asesorFmt = formatearNombreDocenteTitleCase(sanitizeText(calAsesor));
+    const presFmt = formatearNombreDocenteTitleCase(sanitizeText(calPresidente));
+    const secFmt = formatearNombreDocenteTitleCase(sanitizeText(calSecretario));
+    const vocFmt = formatearNombreDocenteTitleCase(sanitizeText(calVocal));
+
     const registro: SustentacionJuevesItem = {
       id: existenteIdx >= 0 ? sustentaciones[existenteIdx].id : `jue-${Date.now()}`,
       fecha: fechaJuevesActiva,
       horario: calHorario || '11:00 a.m.',
       tesistaId: calTesistaId || undefined,
-      tesistaNombre: calTesistaNombre.trim(),
+      tesistaNombre: t1Mayus,
       tesistaCodigo: calTesistaCodigo.trim(),
       tesistaCorreo: calTesistaCorreo.trim(),
-      tesista2Nombre: calTesista2Nombre.trim() || undefined,
+      tesista2Nombre: t2Mayus,
       tesista2Codigo: calTesista2Codigo.trim() || undefined,
       tesista2Correo: calTesista2Correo.trim() || undefined,
       modalidadTrabajo: calModalidad,
-      tituloTesis: calTituloTesis.trim(),
-      asesor: calAsesor.trim(),
-      juradoPresidente: calPresidente.trim(),
-      juradoSecretario: calSecretario.trim(),
-      juradoVocal: calVocal.trim(),
+      tituloTesis: tituloMayus,
+      asesor: asesorFmt,
+      juradoPresidente: presFmt,
+      juradoSecretario: secFmt,
+      juradoVocal: vocFmt,
       aulaOAuditorio: calLugar.trim() || 'Auditorio de la Escuela de Ingeniería Industrial',
       estado: 'Programada'
     };
@@ -1656,19 +1668,19 @@ export const SecretariaLogisticsPage: React.FC = () => {
         s.id === calTesistaId
           ? {
               ...s,
-              tesistaNombre: calTesistaNombre.trim() || s.tesistaNombre,
+              tesistaNombre: t1Mayus || s.tesistaNombre,
               tesistaCorreo: calTesistaCorreo.trim() || s.tesistaCorreo,
-              tesista2Nombre: calTesista2Nombre.trim() || undefined,
+              tesista2Nombre: t2Mayus,
               tesista2Codigo: calTesista2Codigo.trim() || s.tesista2Codigo,
               tesista2Correo: calTesista2Correo.trim() || undefined,
               modalidadTrabajo: calModalidad,
-              tituloTesis: calTituloTesis.trim() || s.tituloTesis,
+              tituloTesis: tituloMayus || s.tituloTesis,
               fechaSustentacionProgramada: fechaJuevesActiva,
               estacionActual: 4 as EstacionLogisticaId,
-              asesor: calAsesor.trim(),
-              juradoPresidente: calPresidente.trim(),
-              juradoSecretario: calSecretario.trim(),
-              juradoVocal: calVocal.trim()
+              asesor: asesorFmt,
+              juradoPresidente: presFmt,
+              juradoSecretario: secFmt,
+              juradoVocal: vocFmt
             }
           : s
       );
@@ -3708,7 +3720,8 @@ export const SecretariaLogisticsPage: React.FC = () => {
 
                       if (enEdicion) {
                         const guardarEdicionIng = async () => {
-                          const nuevoNombre = editIngNombre.trim() || ing.nombre;
+                          const nuevoNombre =
+                            formatearNombreDocenteTitleCase(editIngNombre) || ing.nombre;
                           const nuevoCorreo = editIngCorreo.trim().toLowerCase();
                           const actualizados = directorioJurado.map((item) =>
                             item.id === ing.id
@@ -3881,7 +3894,8 @@ export const SecretariaLogisticsPage: React.FC = () => {
                     onClick={async () => {
                       if (!nuevoIngCorreo.includes('@')) return;
                       const nombreIngDefault =
-                        nuevoIngNombre.trim() || `Ing. ${nuevoIngCorreo.split('@')[0]}`;
+                        formatearNombreDocenteTitleCase(nuevoIngNombre) ||
+                        `Ing. ${nuevoIngCorreo.split('@')[0]}`;
                       const nuevoIng: IngenieroJuradoItem = {
                         id: `ing-${Date.now()}`,
                         nombre: nombreIngDefault,
@@ -4172,7 +4186,8 @@ export const SecretariaLogisticsPage: React.FC = () => {
                     required
                     value={calTesistaNombre}
                     onChange={(e) => setCalTesistaNombre(e.target.value)}
-                    className="w-full p-2.5 rounded-xl border border-slate-300"
+                    onBlur={(e) => setCalTesistaNombre(formatearMayusculas(e.target.value))}
+                    className="w-full p-2.5 rounded-xl border border-slate-300 uppercase placeholder:normal-case"
                   />
                 </div>
                 <div>
@@ -4193,8 +4208,9 @@ export const SecretariaLogisticsPage: React.FC = () => {
                     type="text"
                     value={calTesista2Nombre}
                     onChange={(e) => setCalTesista2Nombre(e.target.value)}
+                    onBlur={(e) => setCalTesista2Nombre(formatearMayusculas(e.target.value))}
                     placeholder="Dejar vacío si es tesista individual"
-                    className="w-full p-2 rounded-lg border border-slate-300 bg-white"
+                    className="w-full p-2 rounded-lg border border-slate-300 bg-white uppercase placeholder:normal-case"
                   />
                 </div>
                 <div>
@@ -4216,7 +4232,8 @@ export const SecretariaLogisticsPage: React.FC = () => {
                   required
                   value={calTituloTesis}
                   onChange={(e) => setCalTituloTesis(e.target.value)}
-                  className="w-full p-2.5 rounded-xl border border-slate-300"
+                  onBlur={(e) => setCalTituloTesis(formatearMayusculas(e.target.value))}
+                  className="w-full p-2.5 rounded-xl border border-slate-300 uppercase placeholder:normal-case"
                 />
               </div>
 
@@ -4412,8 +4429,9 @@ export const SecretariaLogisticsPage: React.FC = () => {
                     required
                     value={formNombre}
                     onChange={(e) => setFormNombre(e.target.value)}
+                    onBlur={(e) => setFormNombre(formatearMayusculas(e.target.value))}
                     placeholder="Apellidos y nombres"
-                    className="w-full p-2 rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400"
+                    className="w-full p-2 rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 uppercase placeholder:normal-case"
                   />
                 </div>
                 <div>
@@ -4472,8 +4490,9 @@ export const SecretariaLogisticsPage: React.FC = () => {
                       type="text"
                       value={formNombre2}
                       onChange={(e) => setFormNombre2(e.target.value)}
+                      onBlur={(e) => setFormNombre2(formatearMayusculas(e.target.value))}
                       placeholder="Apellidos y nombres"
-                      className="w-full p-2 rounded-xl border border-sky-200 bg-white text-slate-900 placeholder:text-slate-400"
+                      className="w-full p-2 rounded-xl border border-sky-200 bg-white text-slate-900 placeholder:text-slate-400 uppercase placeholder:normal-case"
                     />
                   </div>
                   <div>
@@ -4527,7 +4546,8 @@ export const SecretariaLogisticsPage: React.FC = () => {
                     required
                     value={formTitulo}
                     onChange={(e) => setFormTitulo(e.target.value)}
-                    className="w-full p-2 rounded-xl border border-slate-300 bg-white text-slate-900"
+                    onBlur={(e) => setFormTitulo(formatearMayusculas(e.target.value))}
+                    className="w-full p-2 rounded-xl border border-slate-300 bg-white text-slate-900 uppercase placeholder:normal-case"
                   />
                 </div>
               </div>

@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { ChevronDown, X, Check, UserPlus } from 'lucide-react';
 import { IngenieroJuradoItem } from '../../data/mockLogisticaSecretaria';
+import { formatearNombreDocenteTitleCase } from '../../utils/textFormatters';
 
 interface IngenieroComboboxProps {
   value: string;
@@ -67,13 +68,13 @@ export const IngenieroCombobox: React.FC<IngenieroComboboxProps> = ({
   }, [options, filtrarPorTexto, valorNorm]);
 
   const abrirFormularioNuevo = () => {
-    setNuevoNombre(value.trim());
+    setNuevoNombre(formatearNombreDocenteTitleCase(value));
     setNuevoCorreo('');
     setModoNuevo(true);
   };
 
   const handleGuardarNuevo = async () => {
-    const nombreLimpio = nuevoNombre.trim();
+    const nombreLimpio = formatearNombreDocenteTitleCase(nuevoNombre);
     if (!nombreLimpio || !onAgregarNuevo) return;
     setGuardandoNuevo(true);
     try {
@@ -113,6 +114,16 @@ export const IngenieroCombobox: React.FC<IngenieroComboboxProps> = ({
             setAbierto(true);
             setFiltrarPorTexto(true);
             setModoNuevo(false);
+          }}
+          onBlur={() => {
+            if (!value.trim()) return;
+            const exacto = options.find(
+              (o) => normalizarBusqueda(o.nombre) === normalizarBusqueda(value)
+            );
+            const formateado = exacto ? exacto.nombre : formatearNombreDocenteTitleCase(value);
+            if (formateado && formateado !== value) {
+              onChange(formateado);
+            }
           }}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
