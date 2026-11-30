@@ -25,6 +25,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [modalCuentaAbierto, setModalCuentaAbierto] = useState(false);
 
   return (
+    <>
     <header className="sticky top-0 z-40 bg-[#082F64] text-white border-b border-[#051F42] shadow-md relative">
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <img
@@ -148,10 +149,11 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
       </div>
+    </header>
 
       {modalCuentaAbierto && usuario?.rol === 'secretaria' && (
         <CuentaSecretariaModal onClose={() => setModalCuentaAbierto(false)} />
       )}
-    </header>
+    </>
   );
 };

@@ -196,7 +196,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onClose }) => {
       onClick={onClose}
     >
       <div
-        className="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 overflow-hidden"
+        className="bg-white text-slate-900 w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="bg-gradient-to-r from-[#082F64] to-[#0C4D96] p-5 text-white relative">

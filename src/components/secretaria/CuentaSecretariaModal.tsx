@@ -158,7 +158,7 @@ export const CuentaSecretariaModal: React.FC<CuentaSecretariaModalProps> = ({ on
       onClick={onClose}
     >
       <div
-        className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto"
+        className="bg-white text-slate-900 w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Cabecera */}
@@ -239,7 +239,7 @@ export const CuentaSecretariaModal: React.FC<CuentaSecretariaModalProps> = ({ on
                   value={nombre}
                   onChange={(e) => setNombre(e.target.value)}
                   placeholder="Ej. Srta. Celia — Secretaría Académica"
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-slate-900 focus:outline-hidden focus:border-[#082F64]"
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-[#082F64]"
                 />
               </div>
 
@@ -253,7 +253,7 @@ export const CuentaSecretariaModal: React.FC<CuentaSecretariaModalProps> = ({ on
                   value={correo}
                   onChange={(e) => setCorreo(e.target.value)}
                   placeholder="cchau@unitru.edu.pe"
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-mono text-slate-900 focus:outline-hidden focus:border-[#082F64]"
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white font-mono text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-[#082F64]"
                 />
               </div>
 
@@ -264,7 +264,7 @@ export const CuentaSecretariaModal: React.FC<CuentaSecretariaModalProps> = ({ on
                   value={cargo}
                   onChange={(e) => setCargo(e.target.value)}
                   placeholder="Secretaría de Escuela — Ing. Industrial"
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-slate-900 focus:outline-hidden focus:border-[#082F64]"
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-[#082F64]"
                 />
               </div>
 
@@ -311,7 +311,7 @@ export const CuentaSecretariaModal: React.FC<CuentaSecretariaModalProps> = ({ on
                       setErrorPwd(null);
                     }}
                     placeholder="Contraseña actual"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white focus:outline-hidden focus:border-[#082F64]"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-[#082F64]"
                   />
                 </div>
 
@@ -328,7 +328,7 @@ export const CuentaSecretariaModal: React.FC<CuentaSecretariaModalProps> = ({ on
                         setErrorPwd(null);
                       }}
                       placeholder="Mínimo 6 caracteres"
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white focus:outline-hidden focus:border-[#082F64]"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-[#082F64]"
                     />
                   </div>
                   <div>
@@ -343,7 +343,7 @@ export const CuentaSecretariaModal: React.FC<CuentaSecretariaModalProps> = ({ on
                         setErrorPwd(null);
                       }}
                       placeholder="Repite la nueva clave"
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white focus:outline-hidden focus:border-[#082F64]"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-[#082F64]"
                     />
                   </div>
                 </div>
@@ -425,7 +425,7 @@ export const CuentaSecretariaModal: React.FC<CuentaSecretariaModalProps> = ({ on
                     value={preguntaRec}
                     onChange={(e) => setPreguntaRec(e.target.value)}
                     placeholder="Ej. ¿Cuál es el nombre de tu primera mascota?"
-                    className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-slate-900 focus:outline-hidden focus:border-[#082F64]"
+                    className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-[#082F64]"
                   />
                 </div>
 
@@ -443,7 +443,7 @@ export const CuentaSecretariaModal: React.FC<CuentaSecretariaModalProps> = ({ on
                         ? 'Escribe una nueva respuesta solo si deseas cambiarla'
                         : 'Ej. Firulais (se guarda cifrada)'
                     }
-                    className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-slate-900 focus:outline-hidden focus:border-[#082F64]"
+                    className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-[#082F64]"
                   />
                   <p className="text-[10px] text-slate-500 mt-1">
                     No distingue mayúsculas ni minúsculas. Te permitirá crear una clave nueva desde «¿Olvidaste tu contraseña?» incluso sin abrir tu correo.
@@ -537,7 +537,7 @@ export const CuentaSecretariaModal: React.FC<CuentaSecretariaModalProps> = ({ on
                     value={nuevoNombre}
                     onChange={(e) => setNuevoNombre(e.target.value)}
                     placeholder="Nombre completo"
-                    className="px-3 py-2 rounded-xl border border-slate-300"
+                    className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-[#082F64]"
                   />
                   <input
                     type="email"
@@ -545,7 +545,7 @@ export const CuentaSecretariaModal: React.FC<CuentaSecretariaModalProps> = ({ on
                     value={nuevoCorreo}
                     onChange={(e) => setNuevoCorreo(e.target.value)}
                     placeholder="usuario@unitru.edu.pe"
-                    className="px-3 py-2 rounded-xl border border-slate-300 font-mono"
+                    className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 font-mono focus:outline-hidden focus:border-[#082F64]"
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -554,14 +554,14 @@ export const CuentaSecretariaModal: React.FC<CuentaSecretariaModalProps> = ({ on
                     value={nuevoCargo}
                     onChange={(e) => setNuevoCargo(e.target.value)}
                     placeholder="Cargo"
-                    className="px-3 py-2 rounded-xl border border-slate-300"
+                    className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-[#082F64]"
                   />
                   <input
                     type="text"
                     value={nuevaClaveInicial}
                     onChange={(e) => setNuevaClaveInicial(e.target.value)}
                     placeholder="Clave inicial (vacío = UNT2026*)"
-                    className="px-3 py-2 rounded-xl border border-slate-300"
+                    className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:border-[#082F64]"
                   />
                 </div>
                 <div className="flex justify-end">
