@@ -75,6 +75,39 @@ export const Footer: React.FC = () => {
             </a>
           </div>
         </div>
+
+        {/* Fila Discreta de Soporte Técnico */}
+        <div className="mt-3 pt-2.5 border-t border-slate-100/90 flex flex-wrap items-center justify-center sm:justify-between gap-x-4 gap-y-1 text-[10.5px] text-slate-400">
+          <span className="font-semibold text-slate-500">Soporte técnico y mejoras:</span>
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+            <a
+              href="https://wa.me/51916205353?text=Hola%20Carlos%2C%20te%20escribo%20por%20soporte%20del%20Sistema%20de%20Tesistas%20UNT."
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-[#082F64] transition-colors"
+            >
+              1.º Carlos Daniel Chávez Asunción (<span className="font-medium">+51 916 205 353</span>)
+            </a>
+            <span className="text-slate-300 hidden sm:inline">·</span>
+            <a
+              href="https://wa.me/51944947765?text=Hola%20Juan%20Pablo%2C%20te%20escribo%20por%20soporte%20del%20Sistema%20de%20Tesistas%20UNT."
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-[#082F64] transition-colors"
+            >
+              2.º Juan Pablo Miranda Varas (<span className="font-medium">+51 944 947 765</span>)
+            </a>
+            <span className="text-slate-300 hidden sm:inline">·</span>
+            <a
+              href="https://wa.me/51956630791?text=Hola%20Gian%2C%20te%20escribo%20por%20soporte%20del%20Sistema%20de%20Tesistas%20UNT."
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-[#082F64] transition-colors"
+            >
+              3.º Gian Casas Asto (<span className="font-medium">+51 956 630 791</span>)
+            </a>
+          </div>
+        </div>
       </div>
     </footer>
   );
