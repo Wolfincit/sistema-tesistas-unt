@@ -15,18 +15,9 @@ interface ParsedHorario {
   periodo: PeriodoHorario;
 }
 
-const ATAJOS_FRECUENTES = [
-  '09:00 a.m.',
-  '10:00 a.m.',
-  '11:00 a.m.',
-  '12:00 p.m.',
-  '04:00 p.m.',
-  '05:00 p.m.'
-];
-
 const HORAS_AM = [7, 8, 9, 10, 11];
 const HORAS_PM = [12, 1, 2, 3, 4, 5, 6, 7, 8];
-const MINUTOS_RAPIDOS = [0, 15, 30, 45];
+const MINUTOS_OPCIONES = [0, 15, 30, 45];
 
 function pad2(n: number): string {
   return String(n).padStart(2, '0');
@@ -132,74 +123,42 @@ export const HorarioVisualPicker: React.FC<HorarioVisualPickerProps> = ({
       {abierto && (
         <div
           role="dialog"
-          aria-label="Selector rápido de horario"
-          className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 z-40 w-[280px] sm:w-[300px] bg-white rounded-2xl border border-slate-200 shadow-xl p-3 space-y-3 text-xs"
+          aria-label="Selector de horario"
+          className="absolute left-0 top-full mt-1.5 z-40 w-[248px] bg-white rounded-2xl border border-slate-200 shadow-xl p-3 space-y-2.5 text-xs"
         >
-          {/* 1. Horarios frecuentes en 1 clic */}
-          <div>
-            <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
-              Horarios frecuentes (1 clic)
-            </div>
-            <div className="grid grid-cols-3 gap-1.5">
-              {ATAJOS_FRECUENTES.map((h) => {
-                const activo = valorNormalizado === h;
-                return (
-                  <button
-                    key={h}
-                    type="button"
-                    onClick={() => {
-                      onChange(h);
-                      setAbierto(false);
-                    }}
-                    className={`py-1.5 px-2 rounded-lg font-bold text-[11px] transition-all cursor-pointer border ${
-                      activo
-                        ? 'bg-[#0C4D96] text-white border-[#0C4D96] shadow-xs'
-                        : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-blue-50 hover:border-blue-300'
-                    }`}
-                  >
-                    {h}
-                  </button>
-                );
-              })}
-            </div>
+          {/* Toggle Mañana / Tarde */}
+          <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-0.5 border border-slate-200">
+            <button
+              type="button"
+              onClick={() => seleccionarPeriodo('a.m.')}
+              className={`py-1.5 rounded-lg text-[11px] font-black inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                parsed.periodo === 'a.m.'
+                  ? 'bg-white text-[#082F64] shadow-xs'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <Sun className="w-3.5 h-3.5 text-amber-500" /> Mañana (a.m.)
+            </button>
+            <button
+              type="button"
+              onClick={() => seleccionarPeriodo('p.m.')}
+              className={`py-1.5 rounded-lg text-[11px] font-black inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                parsed.periodo === 'p.m.'
+                  ? 'bg-[#082F64] text-white shadow-xs'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <Sunset className="w-3.5 h-3.5 text-amber-300" /> Tarde (p.m.)
+            </button>
           </div>
 
-          <div className="border-t border-slate-100 pt-2.5 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
-                Ajuste exacto
-              </span>
-              {/* Toggle Mañana / Tarde */}
-              <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => seleccionarPeriodo('a.m.')}
-                  className={`px-2 py-1 rounded-md text-[10px] font-black inline-flex items-center gap-1 cursor-pointer transition-colors ${
-                    parsed.periodo === 'a.m.'
-                      ? 'bg-amber-400 text-slate-950 shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <Sun className="w-3 h-3" /> a.m.
-                </button>
-                <button
-                  type="button"
-                  onClick={() => seleccionarPeriodo('p.m.')}
-                  className={`px-2 py-1 rounded-md text-[10px] font-black inline-flex items-center gap-1 cursor-pointer transition-colors ${
-                    parsed.periodo === 'p.m.'
-                      ? 'bg-[#082F64] text-white shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <Sunset className="w-3 h-3" /> p.m.
-                </button>
-              </div>
-            </div>
-
-            {/* Hora */}
+          {/* Dos columnas limpias: Hora | Minutos */}
+          <div className="grid grid-cols-[1fr_76px] gap-2.5 pt-0.5">
             <div>
-              <div className="text-[10px] font-bold text-slate-500 mb-1">Hora:</div>
-              <div className="flex flex-wrap gap-1">
+              <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">
+                Hora
+              </div>
+              <div className="grid grid-cols-3 gap-1">
                 {horasDisponibles.map((h) => {
                   const activo = parsed.hora === h;
                   return (
@@ -207,10 +166,10 @@ export const HorarioVisualPicker: React.FC<HorarioVisualPickerProps> = ({
                       key={h}
                       type="button"
                       onClick={() => onChange(formatearHorario(h, parsed.minuto, parsed.periodo))}
-                      className={`w-9 py-1.5 rounded-lg font-black text-[11px] cursor-pointer border transition-colors ${
+                      className={`py-1.5 rounded-lg font-black text-[11px] cursor-pointer border transition-colors ${
                         activo
-                          ? 'bg-[#0C4D96] text-white border-[#0C4D96]'
-                          : 'bg-white text-slate-800 border-slate-200 hover:bg-blue-50'
+                          ? 'bg-[#0C4D96] text-white border-[#0C4D96] shadow-2xs'
+                          : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-blue-50 hover:border-blue-300'
                       }`}
                     >
                       {pad2(h)}
@@ -220,21 +179,25 @@ export const HorarioVisualPicker: React.FC<HorarioVisualPickerProps> = ({
               </div>
             </div>
 
-            {/* Minutos */}
-            <div>
-              <div className="text-[10px] font-bold text-slate-500 mb-1">Minutos:</div>
-              <div className="grid grid-cols-4 gap-1.5">
-                {MINUTOS_RAPIDOS.map((m) => {
+            <div className="border-l border-slate-100 pl-2.5">
+              <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">
+                Min
+              </div>
+              <div className="flex flex-col gap-1">
+                {MINUTOS_OPCIONES.map((m) => {
                   const activo = parsed.minuto === m;
                   return (
                     <button
                       key={m}
                       type="button"
-                      onClick={() => onChange(formatearHorario(parsed.hora, m, parsed.periodo))}
+                      onClick={() => {
+                        onChange(formatearHorario(parsed.hora, m, parsed.periodo));
+                        setAbierto(false);
+                      }}
                       className={`py-1.5 rounded-lg font-black text-[11px] cursor-pointer border transition-colors ${
                         activo
-                          ? 'bg-emerald-600 text-white border-emerald-600'
-                          : 'bg-white text-slate-800 border-slate-200 hover:bg-emerald-50'
+                          ? 'bg-[#082F64] text-white border-[#082F64] shadow-2xs'
+                          : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-blue-50 hover:border-blue-300'
                       }`}
                     >
                       :{pad2(m)}
@@ -245,14 +208,13 @@ export const HorarioVisualPicker: React.FC<HorarioVisualPickerProps> = ({
             </div>
           </div>
 
-          {/* Botón confirmar */}
           <button
             type="button"
             onClick={() => setAbierto(false)}
-            className="w-full py-2 rounded-xl bg-[#082F64] hover:bg-[#0C4D96] text-white font-black text-[11px] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+            className="w-full py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-[11px] inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
           >
-            <Check className="w-3.5 h-3.5" />
-            <span>Usar {valorNormalizado}</span>
+            <Check className="w-3.5 h-3.5 text-[#0C4D96]" />
+            <span>Listo · {valorNormalizado}</span>
           </button>
         </div>
       )}
