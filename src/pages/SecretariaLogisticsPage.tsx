@@ -33,6 +33,7 @@ import {
 } from '../utils/textFormatters';
 import { SecretariaHoyTab } from '../components/secretaria/SecretariaHoyTab';
 import { IngenieroCombobox } from '../components/secretaria/IngenieroCombobox';
+import { HorarioVisualPicker } from '../components/secretaria/HorarioVisualPicker';
 import { InstruccionesSustentacionPage } from './InstruccionesSustentacionPage';
 import { PreguntasFrecuentesPage } from './PreguntasFrecuentesPage';
 import { useApp } from '../context/AppContext';
@@ -143,6 +144,14 @@ const borradorTieneContenido = (b: Partial<BorradorTesistaModal> | null | undefi
 
 const sanitizeText = (val: string): string =>
   val.replace(/<[^>]*>?/gm, '').replace(/[<>]/g, '');
+
+const normalizarClaveNombre = (val?: string): string =>
+  String(val || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
 
 const normalizarNombreDocente = (val: string): string =>
   String(val || '')
@@ -785,34 +794,76 @@ export const SecretariaLogisticsPage: React.FC = () => {
     setSeguimientos(actualizados);
     await logisticaSecretariaService.saveSeguimientos(actualizados);
 
-    // Sincronizar también si este tesista ya tiene un Jueves agendado
-    const tieneSust = sustentaciones.some((su) => su.tesistaId === nuevo.id);
+    // Sincronizar también si este tesista ya tiene un Jueves agendado (por ID o nombre previo si no tenía ID)
+    const claveNombreAnterior = editandoSeg ? normalizarClaveNombre(editandoSeg.tesistaNombre) : '';
+    const claveNombreNuevo = normalizarClaveNombre(nuevo.tesistaNombre);
+    const coincideReserva = (su: SustentacionJuevesItem) =>
+      su.tesistaId === nuevo.id ||
+      (!su.tesistaId &&
+        Boolean(claveNombreAnterior) &&
+        normalizarClaveNombre(su.tesistaNombre) === claveNombreAnterior) ||
+      (!su.tesistaId &&
+        Boolean(claveNombreNuevo) &&
+        normalizarClaveNombre(su.tesistaNombre) === claveNombreNuevo);
+
+    const sustIdsSincronizados = new Set<string>();
+    const tieneSust = sustentaciones.some(coincideReserva);
     if (tieneSust) {
-      const sustSync = sustentaciones.map((su) =>
-        su.tesistaId === nuevo.id
-          ? {
-              ...su,
-              tesistaNombre: nuevo.tesistaNombre,
-              tesistaCodigo: nuevo.codigoMatricula,
-              tesistaCorreo: nuevo.tesistaCorreo,
-              tesista2Nombre: nuevo.tesista2Nombre,
-              tesista2Codigo: nuevo.tesista2Codigo,
-              tesista2Correo: nuevo.tesista2Correo,
-              tituloTesis: nuevo.tituloTesis,
-              asesor: nuevo.asesor,
-              juradoPresidente: nuevo.juradoPresidente,
-              juradoSecretario: nuevo.juradoSecretario,
-              juradoVocal: nuevo.juradoVocal
-            }
-          : su
-      );
+      const sustSync = sustentaciones.map((su) => {
+        if (!coincideReserva(su)) return su;
+        sustIdsSincronizados.add(su.id);
+        return {
+          ...su,
+          tesistaId: nuevo.id,
+          tesistaNombre: nuevo.tesistaNombre,
+          tesistaCodigo: nuevo.codigoMatricula,
+          tesistaCorreo: nuevo.tesistaCorreo,
+          tesista2Nombre: nuevo.tesista2Nombre,
+          tesista2Codigo: nuevo.tesista2Codigo,
+          tesista2Correo: nuevo.tesista2Correo,
+          modalidadTrabajo: nuevo.modalidadTrabajo || su.modalidadTrabajo || 'tesis',
+          tituloTesis: nuevo.tituloTesis,
+          asesor: nuevo.asesor,
+          juradoPresidente: nuevo.juradoPresidente,
+          juradoSecretario: nuevo.juradoSecretario,
+          juradoVocal: nuevo.juradoVocal
+        };
+      });
       setSustentaciones(sustSync);
       await logisticaSecretariaService.saveSustentacionesJueves(sustSync);
     }
 
+    // Si este tesista está abierto en el formulario de Agenda Jueves, refrescar sus campos al instante
+    if (
+      calTesistaId === nuevo.id ||
+      (calSustEditId && sustIdsSincronizados.has(calSustEditId)) ||
+      (claveNombreAnterior && normalizarClaveNombre(calTesistaNombre) === claveNombreAnterior)
+    ) {
+      setCalTesistaId(nuevo.id);
+      setCalTesistaNombre(nuevo.tesistaNombre);
+      setCalTesistaCorreo(nuevo.tesistaCorreo || '');
+      setCalTesista2Nombre(nuevo.tesista2Nombre || '');
+      setCalTesista2Correo(nuevo.tesista2Correo || '');
+      setCalModalidad(nuevo.modalidadTrabajo || 'tesis');
+      setCalTituloTesis(nuevo.tituloTesis || '');
+      setCalAsesor(nuevo.asesor || '');
+      setCalPresidente(nuevo.juradoPresidente || '');
+      setCalSecretario(nuevo.juradoSecretario || '');
+      setCalVocal(nuevo.juradoVocal || '');
+    }
+
     // Si este tesista es el que está cargado en el flyer, regenerar el flyer y sincronizar correos al instante
-    if (flyerDatosActivos && tesistaDespachoActivoId === nuevo.id) {
+    const coincideFlyerActivo =
+      Boolean(flyerDatosActivos) &&
+      (tesistaDespachoActivoId === nuevo.id ||
+        (claveNombreAnterior &&
+          normalizarClaveNombre(flyerDatosActivos?.tesistaNombre) === claveNombreAnterior) ||
+        (claveNombreNuevo &&
+          normalizarClaveNombre(flyerDatosActivos?.tesistaNombre) === claveNombreNuevo));
+
+    if (flyerDatosActivos && coincideFlyerActivo) {
       const modNuevo = nuevo.modalidadTrabajo || 'tesis';
+      setTesistaDespachoActivoId(nuevo.id);
       setModalidadDespacho(modNuevo);
       seleccionarDestinatariosPorPlantilla(plantillaCorreoActiva, nuevo);
       regenerarFlyerDesdeDatos(
@@ -1598,12 +1649,47 @@ export const SecretariaLogisticsPage: React.FC = () => {
     e.preventDefault();
     if (!calTesistaNombre.trim()) return false;
 
-    const existenteIdx = calSustEditId
+    const t1Mayus = formatearMayusculas(sanitizeText(calTesistaNombre));
+    const t2Mayus = calTesista2Nombre.trim() ? formatearMayusculas(sanitizeText(calTesista2Nombre)) : undefined;
+    const tituloMayus = formatearMayusculas(sanitizeText(calTituloTesis));
+    const asesorFmt = formatearNombreDocenteTitleCase(sanitizeText(calAsesor));
+    const presFmt = formatearNombreDocenteTitleCase(sanitizeText(calPresidente));
+    const secFmt = formatearNombreDocenteTitleCase(sanitizeText(calSecretario));
+    const vocFmt = formatearNombreDocenteTitleCase(sanitizeText(calVocal));
+    const claveT1 = normalizarClaveNombre(t1Mayus);
+
+    const esMismoTesista = (s: SustentacionJuevesItem) =>
+      (Boolean(calTesistaId) && s.tesistaId === calTesistaId) ||
+      (Boolean(claveT1) && normalizarClaveNombre(s.tesistaNombre) === claveT1);
+
+    let existenteIdx = calSustEditId
       ? sustentaciones.findIndex((s) => s.id === calSustEditId)
       : -1;
-    const delDiaActual = sustentaciones.filter((s) => s.fecha === fechaJuevesActiva);
+    let fueReprogramacionSinDuplicar = false;
+    let fueActualizacionSinDuplicar = false;
 
-    if (existenteIdx < 0 && delDiaActual.length >= MAX_SUSTENTACIONES_POR_DIA) {
+    // Evitar duplicados: si el mismo tesista ya tiene reserva ese día (o en otra fecha previa), reutilizar esa reserva
+    if (existenteIdx < 0) {
+      const idxMismoDia = sustentaciones.findIndex(
+        (s) => s.fecha === fechaJuevesActiva && esMismoTesista(s)
+      );
+      if (idxMismoDia >= 0) {
+        existenteIdx = idxMismoDia;
+        fueActualizacionSinDuplicar = true;
+      } else {
+        const idxOtraFecha = sustentaciones.findIndex((s) => esMismoTesista(s));
+        if (idxOtraFecha >= 0) {
+          existenteIdx = idxOtraFecha;
+          fueReprogramacionSinDuplicar = true;
+        }
+      }
+    }
+
+    const delDiaActual = sustentaciones.filter(
+      (s, idx) => s.fecha === fechaJuevesActiva && idx !== existenteIdx
+    );
+
+    if (delDiaActual.length >= MAX_SUSTENTACIONES_POR_DIA) {
       agregarToast(
         'warning',
         'Límite alcanzado (máx. 3 por día)',
@@ -1612,19 +1698,11 @@ export const SecretariaLogisticsPage: React.FC = () => {
       return false;
     }
 
-    const t1Mayus = formatearMayusculas(sanitizeText(calTesistaNombre));
-    const t2Mayus = calTesista2Nombre.trim() ? formatearMayusculas(sanitizeText(calTesista2Nombre)) : undefined;
-    const tituloMayus = formatearMayusculas(sanitizeText(calTituloTesis));
-    const asesorFmt = formatearNombreDocenteTitleCase(sanitizeText(calAsesor));
-    const presFmt = formatearNombreDocenteTitleCase(sanitizeText(calPresidente));
-    const secFmt = formatearNombreDocenteTitleCase(sanitizeText(calSecretario));
-    const vocFmt = formatearNombreDocenteTitleCase(sanitizeText(calVocal));
-
     const registro: SustentacionJuevesItem = {
       id: existenteIdx >= 0 ? sustentaciones[existenteIdx].id : `jue-${Date.now()}`,
       fecha: fechaJuevesActiva,
       horario: calHorario || '11:00 a.m.',
-      tesistaId: calTesistaId || undefined,
+      tesistaId: calTesistaId || (existenteIdx >= 0 ? sustentaciones[existenteIdx].tesistaId : undefined),
       tesistaNombre: t1Mayus,
       tesistaCodigo: calTesistaCodigo.trim(),
       tesistaCorreo: calTesistaCorreo.trim(),
@@ -1641,18 +1719,20 @@ export const SecretariaLogisticsPage: React.FC = () => {
       estado: 'Programada'
     };
 
-    const nuevas =
+    const nuevas = (
       existenteIdx >= 0
         ? sustentaciones.map((s, i) => (i === existenteIdx ? registro : s))
-        : [...sustentaciones, registro].sort((a, b) => a.fecha.localeCompare(b.fecha));
+        : [...sustentaciones, registro]
+    ).sort((a, b) => a.fecha.localeCompare(b.fecha));
 
     setSustentaciones(nuevas);
     setCalSustEditId(registro.id);
     await logisticaSecretariaService.saveSustentacionesJueves(nuevas);
 
-    if (calTesistaId) {
+    const tesistaIdSync = registro.tesistaId;
+    if (tesistaIdSync) {
       const segActualizados = seguimientos.map((s) =>
-        s.id === calTesistaId
+        s.id === tesistaIdSync
           ? {
               ...s,
               tesistaNombre: t1Mayus || s.tesistaNombre,
@@ -1675,8 +1755,14 @@ export const SecretariaLogisticsPage: React.FC = () => {
       await logisticaSecretariaService.saveSeguimientos(segActualizados);
     }
 
-    // Si el flyer activo corresponde a esta sustentación/tesista, actualizarlo y sincronizar correos al instante
-    if (flyerDatosActivos) {
+    // Si el flyer activo corresponde a esta misma sustentación/tesista, actualizarlo y sincronizar correos al instante
+    const coincideFlyerActual =
+      Boolean(flyerDatosActivos) &&
+      ((Boolean(registro.tesistaId) && tesistaDespachoActivoId === registro.tesistaId) ||
+        tesistaDespachoActivoId === registro.id ||
+        normalizarClaveNombre(flyerDatosActivos?.tesistaNombre) === claveT1);
+
+    if (flyerDatosActivos && coincideFlyerActual) {
       setModalidadDespacho(calModalidad);
       if (plantillaCorreoActiva === 'jurados') {
         const nombresAct = [registro.juradoPresidente, registro.juradoSecretario, registro.juradoVocal, registro.asesor]
@@ -1715,8 +1801,14 @@ export const SecretariaLogisticsPage: React.FC = () => {
     const totalDia = nuevas.filter((s) => s.fecha === fechaJuevesActiva).length;
     agregarToast(
       'success',
-      'Fecha Guardada',
-      `Sustentación agendada para el ${fechaJuevesActiva} (${totalDia}/${MAX_SUSTENTACIONES_POR_DIA} cupos usados).`
+      fueReprogramacionSinDuplicar
+        ? 'Fecha Reprogramada (sin duplicar)'
+        : fueActualizacionSinDuplicar
+        ? 'Reserva Actualizada (sin duplicar)'
+        : 'Fecha Guardada',
+      fueReprogramacionSinDuplicar
+        ? `Se movió la reserva de ${registro.tesistaNombre} al ${fechaJuevesActiva} (${totalDia}/${MAX_SUSTENTACIONES_POR_DIA} cupos usados).`
+        : `Sustentación agendada para el ${fechaJuevesActiva} (${totalDia}/${MAX_SUSTENTACIONES_POR_DIA} cupos usados).`
     );
     return true;
   };
@@ -2443,79 +2535,136 @@ export const SecretariaLogisticsPage: React.FC = () => {
       {tab === 'despacho' && (
         <div className="space-y-4">
           {/* Guía de Flujo Visual 1 -> 2 -> 3 + Tuerca Discreta de Correo */}
-          {/* UNA SOLA CABECERA LIMPIA: Elegir sustentación en 1 clic + ajuste discreto de correo */}
-          <div className="bg-gradient-to-r from-[#082F64] to-[#0C4D96] rounded-2xl p-4 text-white shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <div className="text-xs font-black text-amber-300 uppercase tracking-wider">
-                Preparar Jueves en 1 Clic
+          {/* UNA SOLA CABECERA LIMPIA: Selector desplegable de sustentación + ajuste discreto de correo */}
+          <div className="bg-gradient-to-r from-[#082F64] to-[#0C4D96] rounded-2xl p-4 text-white shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-black text-amber-300 uppercase tracking-wider">
+                  Preparar Jueves en 1 Clic
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-bold text-blue-100">
+                  {sustentaciones.length} {sustentaciones.length === 1 ? 'agendada' : 'agendadas'}
+                </span>
               </div>
               <div className="text-xs text-blue-100 mt-0.5">
-                Toca el nombre del tesista para armar su flyer oficial, marcar jurados + copias (Elmo, Estela, Rosita) y dejar listo el mensaje de WhatsApp.
+                Elige un tesista agendado para armar su flyer oficial, marcar jurados y copias automáticamente y dejar listo WhatsApp.
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              {sustentaciones.slice(0, 6).map((sust) => (
-                <button
-                  key={sust.id}
-                  type="button"
-                  onClick={() => {
-                    const seg = seguimientos.find(
-                      (s) =>
-                        s.id === sust.tesistaId ||
-                        (sust.tesistaCodigo && s.codigoMatricula === sust.tesistaCodigo)
-                    );
-                    prepararDespachoParaTesistaYJurado(
-                      {
-                        ...(seg || {
-                          id: sust.tesistaId || sust.id,
-                          codigoMatricula: sust.tesistaCodigo || '',
-                          lineaInvestigacion: 'Ingeniería Industrial',
-                          estacionActual: 4 as EstacionLogisticaId,
-                          fechaIngresoEstacion: sust.fecha,
-                          fechaInicioTramite: sust.fecha,
-                          ubicacionFisica: sust.aulaOAuditorio,
-                          esCuelloBotellaExterno: false,
-                          notasSecretaria: '',
-                          requisitosFisicos: {
-                            futFisico: true,
-                            voucherTupa: true,
-                            reporteTurnitin: true,
-                            constanciaPracticas: true,
-                            resolucionProyecto: true,
-                            tresBorradoresJurado: true
-                          }
-                        }),
-                        tesistaNombre: sust.tesistaNombre || seg?.tesistaNombre || '',
-                        tesistaCorreo: sust.tesistaCorreo || seg?.tesistaCorreo || '',
-                        tesista2Nombre: sust.tesista2Nombre ?? seg?.tesista2Nombre,
-                        tesista2Codigo: sust.tesista2Codigo ?? seg?.tesista2Codigo,
-                        tesista2Correo: sust.tesista2Correo ?? seg?.tesista2Correo,
-                        modalidadTrabajo: sust.modalidadTrabajo || seg?.modalidadTrabajo || 'tesis',
-                        tituloTesis: sust.tituloTesis || seg?.tituloTesis || '',
-                        asesor: sust.asesor || seg?.asesor || '',
-                        juradoPresidente: sust.juradoPresidente || seg?.juradoPresidente || '',
-                        juradoSecretario: sust.juradoSecretario || seg?.juradoSecretario || '',
-                        juradoVocal: sust.juradoVocal || seg?.juradoVocal || '',
-                        fechaSustentacionProgramada: sust.fecha
-                      },
-                      sust.fecha,
-                      sust.horario,
-                      sust.aulaOAuditorio
-                    );
-                  }}
-                  className="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>{sust.tesistaNombre.split(' ').slice(0, 2).join(' ')} ({sust.fecha.slice(5)})</span>
-                </button>
-              ))}
+            <div className="flex items-center gap-2 w-full lg:w-auto lg:min-w-[360px]">
+              {(() => {
+                const sustentacionesOrdenadas = [...sustentaciones].sort((a, b) =>
+                  b.fecha.localeCompare(a.fecha)
+                );
+                const sustActivaId =
+                  sustentacionesOrdenadas.find(
+                    (su) =>
+                      (Boolean(tesistaDespachoActivoId) &&
+                        (su.tesistaId === tesistaDespachoActivoId || su.id === tesistaDespachoActivoId)) ||
+                      (Boolean(flyerDatosActivos?.tesistaNombre) &&
+                        normalizarClaveNombre(su.tesistaNombre) ===
+                          normalizarClaveNombre(flyerDatosActivos?.tesistaNombre))
+                  )?.id || '';
+
+                const cargarSustentacionEnDespacho = (sustId: string) => {
+                  const sust = sustentacionesOrdenadas.find((s) => s.id === sustId);
+                  if (!sust) return;
+                  const seg = seguimientos.find(
+                    (s) =>
+                      (Boolean(sust.tesistaId) && s.id === sust.tesistaId) ||
+                      (Boolean(sust.tesistaCodigo) && s.codigoMatricula === sust.tesistaCodigo) ||
+                      normalizarClaveNombre(s.tesistaNombre) === normalizarClaveNombre(sust.tesistaNombre)
+                  );
+                  prepararDespachoParaTesistaYJurado(
+                    {
+                      ...(seg || {
+                        id: sust.tesistaId || sust.id,
+                        codigoMatricula: sust.tesistaCodigo || '',
+                        lineaInvestigacion: 'Ingeniería Industrial',
+                        estacionActual: 4 as EstacionLogisticaId,
+                        fechaIngresoEstacion: sust.fecha,
+                        fechaInicioTramite: sust.fecha,
+                        ubicacionFisica: sust.aulaOAuditorio,
+                        esCuelloBotellaExterno: false,
+                        notasSecretaria: '',
+                        requisitosFisicos: {
+                          futFisico: true,
+                          voucherTupa: true,
+                          reporteTurnitin: true,
+                          constanciaPracticas: true,
+                          resolucionProyecto: true,
+                          tresBorradoresJurado: true
+                        }
+                      }),
+                      tesistaNombre: seg?.tesistaNombre || sust.tesistaNombre || '',
+                      tesistaCorreo: seg?.tesistaCorreo ?? sust.tesistaCorreo ?? '',
+                      tesista2Nombre: seg ? seg.tesista2Nombre : sust.tesista2Nombre,
+                      tesista2Codigo: seg ? seg.tesista2Codigo : sust.tesista2Codigo,
+                      tesista2Correo: seg ? seg.tesista2Correo : sust.tesista2Correo,
+                      modalidadTrabajo: seg?.modalidadTrabajo || sust.modalidadTrabajo || 'tesis',
+                      tituloTesis: seg?.tituloTesis || sust.tituloTesis || '',
+                      asesor: seg?.asesor || sust.asesor || '',
+                      juradoPresidente: seg?.juradoPresidente || sust.juradoPresidente || '',
+                      juradoSecretario: seg?.juradoSecretario || sust.juradoSecretario || '',
+                      juradoVocal: seg?.juradoVocal || sust.juradoVocal || '',
+                      fechaSustentacionProgramada: sust.fecha
+                    },
+                    sust.fecha,
+                    sust.horario,
+                    sust.aulaOAuditorio
+                  );
+                };
+
+                return (
+                  <div className="relative flex-1">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-600 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <select
+                      aria-label="Seleccionar sustentación agendada"
+                      value={sustActivaId}
+                      onChange={(e) => {
+                        if (e.target.value) cargarSustentacionEnDespacho(e.target.value);
+                      }}
+                      disabled={sustentacionesOrdenadas.length === 0}
+                      className="w-full pl-8 pr-8 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black border border-amber-300 shadow-xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-white/60 disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      <option value="" className="bg-white text-slate-700 font-semibold">
+                        {sustentacionesOrdenadas.length === 0
+                          ? '— Aún no hay sustentaciones agendadas —'
+                          : '— Elegir tesista agendado para armar flyer —'}
+                      </option>
+                      {sustentacionesOrdenadas.map((sust) => {
+                        const segMatch = seguimientos.find(
+                          (s) =>
+                            (Boolean(sust.tesistaId) && s.id === sust.tesistaId) ||
+                            normalizarClaveNombre(s.tesistaNombre) ===
+                              normalizarClaveNombre(sust.tesistaNombre)
+                        );
+                        const nombreMostrar = (segMatch?.tesistaNombre || sust.tesistaNombre)
+                          .split(' ')
+                          .slice(0, 3)
+                          .join(' ');
+                        const parejaTag = segMatch?.tesista2Nombre || sust.tesista2Nombre ? ' (2 tesistas)' : '';
+                        return (
+                          <option
+                            key={sust.id}
+                            value={sust.id}
+                            className="bg-white text-slate-900 font-semibold"
+                          >
+                            {sust.fecha} · {sust.horario} — {nombreMostrar}
+                            {parejaTag}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                );
+              })()}
 
               <button
                 type="button"
                 onClick={() => setModalCorreoAbierto(true)}
                 title={`Remitente: ${emailStatus.senderEmail}`}
-                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer shrink-0"
               >
                 <Settings className="w-4 h-4" />
               </button>
@@ -4151,12 +4300,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
 
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Horario:</label>
-                  <input
-                    type="text"
-                    value={calHorario}
-                    onChange={(e) => setCalHorario(e.target.value)}
-                    className="w-full p-2.5 rounded-xl border border-slate-300 bg-slate-50 font-bold"
-                  />
+                  <HorarioVisualPicker value={calHorario} onChange={setCalHorario} />
                 </div>
 
                 <div>
