@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Clock, ChevronDown, Sun, Sunset, Check } from 'lucide-react';
+import { Clock, ChevronDown, Check } from 'lucide-react';
 
 interface HorarioVisualPickerProps {
   value: string;
@@ -8,6 +8,7 @@ interface HorarioVisualPickerProps {
 }
 
 type PeriodoHorario = 'a.m.' | 'p.m.';
+type ModoReloj = 'hora' | 'minuto';
 
 interface ParsedHorario {
   hora: number; // 1..12
@@ -15,9 +16,12 @@ interface ParsedHorario {
   periodo: PeriodoHorario;
 }
 
-const HORAS_AM = [7, 8, 9, 10, 11];
-const HORAS_PM = [12, 1, 2, 3, 4, 5, 6, 7, 8];
-const MINUTOS_OPCIONES = [0, 15, 30, 45];
+const DIAL_SIZE = 208;
+const DIAL_CENTER = DIAL_SIZE / 2;
+const DIAL_RADIUS = 78;
+
+const HORAS_DIAL = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+const MINUTOS_DIAL = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
 
 function pad2(n: number): string {
   return String(n).padStart(2, '0');
@@ -58,13 +62,12 @@ export const HorarioVisualPicker: React.FC<HorarioVisualPickerProps> = ({
   className = ''
 }) => {
   const [abierto, setAbierto] = useState(false);
+  const [modo, setModo] = useState<ModoReloj>('hora');
+  const [arrastrando, setArrastrando] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const dialRef = useRef<HTMLDivElement | null>(null);
 
   const parsed = useMemo(() => parsearHorario(value), [value]);
-  const valorNormalizado = useMemo(
-    () => formatearHorario(parsed.hora, parsed.minuto, parsed.periodo),
-    [parsed]
-  );
 
   useEffect(() => {
     if (!abierto) return;
@@ -84,23 +87,67 @@ export const HorarioVisualPicker: React.FC<HorarioVisualPickerProps> = ({
     };
   }, [abierto]);
 
-  const horasDisponibles = parsed.periodo === 'a.m.' ? HORAS_AM : HORAS_PM;
-
-  const seleccionarPeriodo = (nuevoPeriodo: PeriodoHorario) => {
-    const lista = nuevoPeriodo === 'a.m.' ? HORAS_AM : HORAS_PM;
-    const nuevaHora = lista.includes(parsed.hora)
-      ? parsed.hora
-      : nuevoPeriodo === 'a.m.'
-      ? 11
-      : 4;
-    onChange(formatearHorario(nuevaHora, parsed.minuto, nuevoPeriodo));
+  const abrirReloj = () => {
+    setModo('hora');
+    setAbierto((v) => !v);
   };
+
+  const calcularDesdePuntero = (clientX: number, clientY: number) => {
+    const dial = dialRef.current;
+    if (!dial) return;
+    const rect = dial.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const dx = clientX - cx;
+    const dy = clientY - cy;
+
+    const rawDeg = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+    const normDeg = ((rawDeg % 360) + 360) % 360;
+    const paso = Math.round(normDeg / 30) % 12;
+
+    if (modo === 'hora') {
+      const nuevaHora = paso === 0 ? 12 : paso;
+      onChange(formatearHorario(nuevaHora, parsed.minuto, parsed.periodo));
+    } else {
+      const nuevoMin = paso * 5;
+      onChange(formatearHorario(parsed.hora, nuevoMin, parsed.periodo));
+    }
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setArrastrando(true);
+    calcularDesdePuntero(e.clientX, e.clientY);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!arrastrando) return;
+    calcularDesdePuntero(e.clientX, e.clientY);
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!arrastrando) return;
+    calcularDesdePuntero(e.clientX, e.clientY);
+    setArrastrando(false);
+    if (modo === 'hora') {
+      setModo('minuto');
+    } else {
+      setAbierto(false);
+    }
+  };
+
+  const anguloActivo = modo === 'hora' ? (parsed.hora % 12) * 30 : parsed.minuto * 6;
+  const radActivo = ((anguloActivo - 90) * Math.PI) / 180;
+  const handX = DIAL_CENTER + DIAL_RADIUS * Math.cos(radActivo);
+  const handY = DIAL_CENTER + DIAL_RADIUS * Math.sin(radActivo);
+  const valoresDial = modo === 'hora' ? HORAS_DIAL : MINUTOS_DIAL;
 
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       <button
         type="button"
-        onClick={() => setAbierto((v) => !v)}
+        onClick={abrirReloj}
         aria-expanded={abierto}
         aria-haspopup="dialog"
         className={`w-full p-2.5 rounded-xl border bg-slate-50 font-bold text-slate-900 flex items-center justify-between gap-2 transition-colors cursor-pointer ${
@@ -123,99 +170,121 @@ export const HorarioVisualPicker: React.FC<HorarioVisualPickerProps> = ({
       {abierto && (
         <div
           role="dialog"
-          aria-label="Selector de horario"
-          className="absolute left-0 top-full mt-1.5 z-40 w-[248px] bg-white rounded-2xl border border-slate-200 shadow-xl p-3 space-y-2.5 text-xs"
+          aria-label="Reloj selector de horario"
+          className="absolute left-0 top-full mt-1.5 z-40 w-[256px] bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden select-none"
         >
-          {/* Toggle Mañana / Tarde */}
-          <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-0.5 border border-slate-200">
-            <button
-              type="button"
-              onClick={() => seleccionarPeriodo('a.m.')}
-              className={`py-1.5 rounded-lg text-[11px] font-black inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-                parsed.periodo === 'a.m.'
-                  ? 'bg-white text-[#082F64] shadow-xs'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              <Sun className="w-3.5 h-3.5 text-amber-500" /> Mañana (a.m.)
-            </button>
-            <button
-              type="button"
-              onClick={() => seleccionarPeriodo('p.m.')}
-              className={`py-1.5 rounded-lg text-[11px] font-black inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-                parsed.periodo === 'p.m.'
-                  ? 'bg-[#082F64] text-white shadow-xs'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              <Sunset className="w-3.5 h-3.5 text-amber-300" /> Tarde (p.m.)
-            </button>
-          </div>
-
-          {/* Dos columnas limpias: Hora | Minutos */}
-          <div className="grid grid-cols-[1fr_76px] gap-2.5 pt-0.5">
-            <div>
-              <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">
-                Hora
-              </div>
-              <div className="grid grid-cols-3 gap-1">
-                {horasDisponibles.map((h) => {
-                  const activo = parsed.hora === h;
-                  return (
-                    <button
-                      key={h}
-                      type="button"
-                      onClick={() => onChange(formatearHorario(h, parsed.minuto, parsed.periodo))}
-                      className={`py-1.5 rounded-lg font-black text-[11px] cursor-pointer border transition-colors ${
-                        activo
-                          ? 'bg-[#0C4D96] text-white border-[#0C4D96] shadow-2xs'
-                          : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-blue-50 hover:border-blue-300'
-                      }`}
-                    >
-                      {pad2(h)}
-                    </button>
-                  );
-                })}
-              </div>
+          {/* Cabecera digital estilo reloj */}
+          <div className="bg-gradient-to-r from-[#082F64] to-[#0C4D96] px-4 py-3 text-white flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1 font-black text-2xl tracking-tight leading-none">
+              <button
+                type="button"
+                onClick={() => setModo('hora')}
+                className={`px-2 py-1 rounded-lg transition-colors cursor-pointer ${
+                  modo === 'hora'
+                    ? 'bg-white/20 text-amber-300'
+                    : 'text-blue-200 hover:text-white'
+                }`}
+              >
+                {pad2(parsed.hora)}
+              </button>
+              <span className="text-blue-200/80">:</span>
+              <button
+                type="button"
+                onClick={() => setModo('minuto')}
+                className={`px-2 py-1 rounded-lg transition-colors cursor-pointer ${
+                  modo === 'minuto'
+                    ? 'bg-white/20 text-amber-300'
+                    : 'text-blue-200 hover:text-white'
+                }`}
+              >
+                {pad2(parsed.minuto)}
+              </button>
             </div>
 
-            <div className="border-l border-slate-100 pl-2.5">
-              <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">
-                Min
-              </div>
-              <div className="flex flex-col gap-1">
-                {MINUTOS_OPCIONES.map((m) => {
-                  const activo = parsed.minuto === m;
-                  return (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => {
-                        onChange(formatearHorario(parsed.hora, m, parsed.periodo));
-                        setAbierto(false);
-                      }}
-                      className={`py-1.5 rounded-lg font-black text-[11px] cursor-pointer border transition-colors ${
-                        activo
-                          ? 'bg-[#082F64] text-white border-[#082F64] shadow-2xs'
-                          : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-blue-50 hover:border-blue-300'
-                      }`}
-                    >
-                      :{pad2(m)}
-                    </button>
-                  );
-                })}
-              </div>
+            {/* Selector vertical AM / PM */}
+            <div className="flex flex-col gap-1">
+              {(['a.m.', 'p.m.'] as PeriodoHorario[]).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => onChange(formatearHorario(parsed.hora, parsed.minuto, p))}
+                  className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wide cursor-pointer transition-colors ${
+                    parsed.periodo === p
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'bg-white/10 text-blue-100 hover:bg-white/20'
+                  }`}
+                >
+                  {p}
+                </button>
+              ))}
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setAbierto(false)}
-            className="w-full py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-[11px] inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
-          >
-            <Check className="w-3.5 h-3.5 text-[#0C4D96]" />
-            <span>Listo · {valorNormalizado}</span>
-          </button>
+          {/* Esfera interactiva del reloj */}
+          <div className="p-4 pb-3 flex flex-col items-center">
+            <div
+              ref={dialRef}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              style={{ width: DIAL_SIZE, height: DIAL_SIZE }}
+              className="relative rounded-full bg-slate-100 border border-slate-200/90 touch-none cursor-pointer"
+            >
+              {/* Manecilla SVG */}
+              <svg
+                width={DIAL_SIZE}
+                height={DIAL_SIZE}
+                className="absolute inset-0 pointer-events-none"
+              >
+                <line
+                  x1={DIAL_CENTER}
+                  y1={DIAL_CENTER}
+                  x2={handX}
+                  y2={handY}
+                  stroke="#0C4D96"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                />
+                <circle cx={DIAL_CENTER} cy={DIAL_CENTER} r="4.5" fill="#0C4D96" />
+                <circle cx={handX} cy={handY} r="16" fill="#0C4D96" />
+              </svg>
+
+              {/* Números alrededor del reloj */}
+              {valoresDial.map((val, idx) => {
+                const rad = ((idx * 30 - 90) * Math.PI) / 180;
+                const x = DIAL_CENTER + DIAL_RADIUS * Math.cos(rad);
+                const y = DIAL_CENTER + DIAL_RADIUS * Math.sin(rad);
+                const activo = modo === 'hora' ? parsed.hora === val : parsed.minuto === val;
+
+                return (
+                  <span
+                    key={val}
+                    style={{ left: x, top: y }}
+                    className={`absolute -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-xs font-black pointer-events-none transition-colors ${
+                      activo ? 'text-white' : 'text-slate-700'
+                    }`}
+                  >
+                    {modo === 'hora' ? val : pad2(val)}
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Pie compacto */}
+          <div className="px-3.5 pb-3 flex items-center justify-between gap-2 text-[11px]">
+            <span className="text-slate-500 font-semibold">
+              {modo === 'hora' ? 'Toca o arrastra la hora' : 'Toca o arrastra los minutos'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setAbierto(false)}
+              className="px-2.5 py-1 rounded-lg bg-[#082F64] hover:bg-[#0C4D96] text-white font-black inline-flex items-center gap-1 cursor-pointer transition-colors"
+            >
+              <Check className="w-3 h-3" />
+              <span>OK</span>
+            </button>
+          </div>
         </div>
       )}
     </div>
