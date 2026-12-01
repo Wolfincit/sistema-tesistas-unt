@@ -350,17 +350,56 @@ export async function generarFlyerAgradecimientoPng(data: FlyerSustentacionInput
       .forEach((w) => allWords.push({ text: w, bold: seg.bold }));
   }
 
-  // Párrafo principal en caja estricta y=236..358, x=716..1346
+  // Extraer limpiamente el birrete original (x=1290..1374, y=350..421) con fondo transparente
+  // para poder ubicar 1 birrete (tesista individual) o 2 birretes (pareja de tesistas) alineados a cada nombre
+  let birreteCanvas: HTMLCanvasElement | null = null;
+  if (templateImg) {
+    const bx = 1288;
+    const by = 348;
+    const bw = 88;
+    const bh = 76;
+    const off = document.createElement('canvas');
+    off.width = bw;
+    off.height = bh;
+    const octx = off.getContext('2d');
+    if (octx) {
+      octx.drawImage(templateImg, bx, by, bw, bh, 0, 0, bw, bh);
+      const imgData = octx.getImageData(0, 0, bw, bh);
+      const px = imgData.data;
+      for (let i = 0; i < px.length; i += 4) {
+        const r = px[i];
+        const g = px[i + 1];
+        const b = px[i + 2];
+        // Fondo off-white claro (R, G, B todos altos y baja saturación) -> transparente suave
+        const minC = Math.min(r, g, b);
+        const maxC = Math.max(r, g, b);
+        const sat = maxC - minC;
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        if (sat < 26 && lum > 226) {
+          px[i + 3] = 0;
+        } else if (sat < 30 && lum > 206) {
+          px[i + 3] = Math.round(((226 - lum) / 20) * 255);
+        }
+      }
+      octx.putImageData(imgData, 0, 0);
+      birreteCanvas = off;
+    }
+
+    // Parchear limpiamente la posición original del birrete usando la franja de textura inmediatamente inferior
+    ctx.drawImage(templateImg, 1286, 432, 90, 82, 1286, 346, 90, 82);
+  }
+
+  // Párrafo principal con interlineado más aireado y equilibrado (y=246..378, x=716..1346)
   const paraX = 716;
   const paraMaxW = 630;
-  const paraTop = 236;
-  const paraMaxH = 122;
+  const paraTop = 246;
+  const paraMaxH = 132;
 
-  let pFontSize = 18;
-  let pLineH = 24;
+  let pFontSize = 17.5;
+  let pLineH = 25;
   let pLines: RichWord[][] = [];
-  for (let size = 18; size >= 13; size -= 1) {
-    const lh = Math.round(size * 1.3);
+  for (let size = 17.5; size >= 13; size -= 0.5) {
+    const lh = Math.round(size * 1.42);
     const wrapped = wrapRichWords(ctx, allWords, paraMaxW, size, FONT_SANS);
     const totalH = (wrapped.length - 1) * lh + size;
     if (totalH <= paraMaxH || size === 13) {
@@ -401,12 +440,12 @@ export async function generarFlyerAgradecimientoPng(data: FlyerSustentacionInput
     });
   });
 
-  // 4. NOMBRE(S) DEL/DE LOS BACHILLER(ES) (junto al birrete en x=1290..1374)
+  // 4. NOMBRE(S) DEL/DE LOS BACHILLER(ES) + 1 ó 2 BIRRETES ALINEADOS A CADA TESISTA
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#06205A';
   const nameX = 716;
-  const nameMaxW = 558; // Termina limpio antes del birrete (x=1290)
+  const nameMaxW = 556; // Termina limpio antes de los birretes
 
   if (!esPareja) {
     const textoNombre = `- ${bachilleres[0]}`;
@@ -414,24 +453,27 @@ export async function generarFlyerAgradecimientoPng(data: FlyerSustentacionInput
       ctx,
       textoNombre,
       nameX,
-      418,
+      442,
       nameMaxW,
-      `800 36px ${FONT_SANS}`,
+      `800 34px ${FONT_SANS}`,
       19,
-      36,
+      34,
       '800',
       FONT_SANS
     );
+    if (birreteCanvas) {
+      ctx.drawImage(birreteCanvas, 1286, 394, 86, 74);
+    }
   } else {
     drawFittedSingleLine(
       ctx,
       `- ${bachilleres[0]}`,
       nameX,
-      396,
+      422,
       nameMaxW,
-      `800 29px ${FONT_SANS}`,
+      `800 26px ${FONT_SANS}`,
       17,
-      29,
+      26,
       '800',
       FONT_SANS
     );
@@ -439,17 +481,22 @@ export async function generarFlyerAgradecimientoPng(data: FlyerSustentacionInput
       ctx,
       `- ${bachilleres[1]}`,
       nameX,
-      434,
+      480,
       nameMaxW,
-      `800 29px ${FONT_SANS}`,
+      `800 26px ${FONT_SANS}`,
       17,
-      29,
+      26,
       '800',
       FONT_SANS
     );
+    if (birreteCanvas) {
+      // Dos sombreritos: uno alineado limpiamente con cada bachiller
+      ctx.drawImage(birreteCanvas, 1296, 382, 70, 60);
+      ctx.drawImage(birreteCanvas, 1296, 440, 70, 60);
+    }
   }
 
-  // 5. MENSAJE DE FELICITACIÓN Y FRASE MOTIVACIONAL (adaptada a Él / Ella / Pareja)
+  // 5. MENSAJE DE FELICITACIÓN Y FRASE MOTIVACIONAL (distribución vertical más aireada)
   const rightCenterX = 1031;
   ctx.textAlign = 'center';
   ctx.fillStyle = NAVY;
@@ -457,7 +504,7 @@ export async function generarFlyerAgradecimientoPng(data: FlyerSustentacionInput
     ctx,
     'EXTENDEMOS NUESTRAS MÁS SINCERAS FELICITACIONES, POR ESTE GRAN LOGRO.',
     rightCenterX,
-    494,
+    542,
     628,
     `600 17px ${FONT_SANS}`,
     12,
@@ -481,7 +528,7 @@ export async function generarFlyerAgradecimientoPng(data: FlyerSustentacionInput
     ctx,
     citaLinea1,
     rightCenterX,
-    546,
+    592,
     624,
     `500 16.5px ${FONT_SANS}`,
     12,
@@ -493,7 +540,7 @@ export async function generarFlyerAgradecimientoPng(data: FlyerSustentacionInput
     ctx,
     citaLinea2,
     rightCenterX,
-    574,
+    622,
     624,
     `500 16.5px ${FONT_SANS}`,
     12,
@@ -510,11 +557,11 @@ export async function generarFlyerAgradecimientoPng(data: FlyerSustentacionInput
     ctx,
     `Fecha de sustentación: ${fechaSinDia}`,
     1344,
-    690,
+    704,
     620,
-    `800 25px ${FONT_SANS}`,
+    `800 24px ${FONT_SANS}`,
     18,
-    25,
+    24,
     '800',
     FONT_SANS
   );
@@ -680,13 +727,13 @@ export async function generarFlyerOficialPng(data: FlyerSustentacionInput): Prom
         lugarX: 348,
         lugarY: 469,
         bachillerX: 396,
-        bachillerSingleY: 544,
-        bachillerPairY1: 534,
-        bachillerPairY2: 568,
+        bachillerSingleY: 543,
+        bachillerPairY1: 526,
+        bachillerPairY2: 556,
         juradoX: 434,
         juradoYs: [629, 664, 698] as [number, number, number],
         asesorX: 434,
-        asesorY: 775
+        asesorY: 774
       }
     : {
         titleCenterX: 652,
@@ -695,33 +742,31 @@ export async function generarFlyerOficialPng(data: FlyerSustentacionInput): Prom
         diaX: 324,
         diaY: 395,
         horaX: 345,
-        horaY: 437,
+        horaY: 436,
         lugarX: 359,
         lugarY: 475,
         bachillerX: 406,
-        bachillerSingleY: 550,
-        bachillerPairY1: 540,
-        bachillerPairY2: 574,
+        bachillerSingleY: 549,
+        bachillerPairY1: 531,
+        bachillerPairY2: 562,
         juradoX: 445,
         juradoYs: [634, 668, 702] as [number, number, number],
         asesorX: 445,
-        asesorY: 771
+        asesorY: 770
       };
 
   const NAVY = '#10107A';
   const FONT_SANS = 'Poppins, "Segoe UI", Arial, sans-serif';
 
-  // 2. TÍTULO DE LA TESIS — Optimizado para títulos oficiales UNT (hasta ~20 palabras)
-  // Ancho amplio (1020 px, libre del libro izquierdo) + interlineado editorial compacto (1.08)
-  // + caja estricta entre "titulado:" y "Día:" para máxima presencia visual y CERO superposición
+  // 2. TÍTULO DE LA TESIS — Autoajuste dinámico para que siempre resalte en grande sin superponerse
   const tituloLimpio = String(data.tituloTesis || 'Tesis de Ingeniería Industrial')
     .replace(/^[“""]+|[”""]+$/g, '')
     .trim()
     .toUpperCase();
   const tituloConComillas = `“${tituloLimpio}”`;
 
-  const boxTop = esReprog ? 293 : 303;
-  const boxBottom = esReprog ? 364 : 371;
+  const boxTop = esReprog ? 294 : 304;
+  const boxBottom = esReprog ? 364 : 370;
   const boxMaxHeight = boxBottom - boxTop;
   const titleMaxW = 1020;
   const titleCenterX = 658;
@@ -735,10 +780,9 @@ export async function generarFlyerOficialPng(data: FlyerSustentacionInput): Prom
   let chosenLines: string[] = [tituloConComillas];
 
   for (let size = 29; size >= 15; size -= 1) {
-    const lh = Math.round(size * 1.09);
+    const lh = Math.round(size * 1.11);
     ctx.font = `800 ${size}px ${FONT_SANS}`;
     const wrapped = wrapTextStrict(ctx, tituloConComillas, titleMaxW);
-    // Altura visual real de N líneas = (N-1)*lh + size
     const blockH = (wrapped.length - 1) * lh + size;
     if (blockH <= boxMaxHeight) {
       chosenFontSize = size;
@@ -767,7 +811,7 @@ export async function generarFlyerOficialPng(data: FlyerSustentacionInput): Prom
   });
   ctx.textBaseline = 'alphabetic';
 
-  // 3. DÍA, HORA Y LUGAR
+  // 3. DÍA, HORA Y LUGAR (tipografía más ligera y espaciada)
   ctx.textAlign = 'left';
   ctx.fillStyle = NAVY;
 
@@ -778,9 +822,9 @@ export async function generarFlyerOficialPng(data: FlyerSustentacionInput): Prom
     coords.diaX,
     coords.diaY,
     W - coords.diaX - 40,
-    `500 25px ${FONT_SANS}`,
-    19,
-    25,
+    `500 22px ${FONT_SANS}`,
+    17,
+    22,
     '500',
     FONT_SANS
   );
@@ -792,9 +836,9 @@ export async function generarFlyerOficialPng(data: FlyerSustentacionInput): Prom
     coords.horaX,
     coords.horaY,
     W - coords.horaX - 40,
-    `500 25px ${FONT_SANS}`,
-    19,
-    25,
+    `500 22px ${FONT_SANS}`,
+    17,
+    22,
     '500',
     FONT_SANS
   );
@@ -808,14 +852,14 @@ export async function generarFlyerOficialPng(data: FlyerSustentacionInput): Prom
     coords.lugarX,
     coords.lugarY,
     W - coords.lugarX - 40,
-    `800 25px ${FONT_SANS}`,
-    19,
-    25,
+    `800 22px ${FONT_SANS}`,
+    17,
+    22,
     '800',
     FONT_SANS
   );
 
-  // 4. BACHILLER (Soporta 1 o 2 bachilleres automáticamente)
+  // 4. BACHILLER (Soporta 1 o 2 bachilleres centrados limpiamente respecto a la pastilla azul)
   const bachilleresRaw: string[] = [];
   String(data.tesistaNombre || 'TESISTA')
     .split(/\n|\s*\/\s*/)
@@ -834,9 +878,9 @@ export async function generarFlyerOficialPng(data: FlyerSustentacionInput): Prom
       coords.bachillerX,
       coords.bachillerSingleY,
       W - coords.bachillerX - 40,
-      `800 25px ${FONT_SANS}`,
-      19,
-      25,
+      `800 23px ${FONT_SANS}`,
+      17,
+      23,
       '800',
       FONT_SANS
     );
@@ -847,9 +891,9 @@ export async function generarFlyerOficialPng(data: FlyerSustentacionInput): Prom
       coords.bachillerX,
       coords.bachillerPairY1,
       W - coords.bachillerX - 40,
-      `800 24px ${FONT_SANS}`,
-      18,
-      24,
+      `800 21px ${FONT_SANS}`,
+      16,
+      21,
       '800',
       FONT_SANS
     );
@@ -859,15 +903,15 @@ export async function generarFlyerOficialPng(data: FlyerSustentacionInput): Prom
       coords.bachillerX,
       coords.bachillerPairY2,
       W - coords.bachillerX - 40,
-      `800 24px ${FONT_SANS}`,
-      18,
-      24,
+      `800 21px ${FONT_SANS}`,
+      16,
+      21,
       '800',
       FONT_SANS
     );
   }
 
-  // 5. JURADO EVALUADOR (3 miembros junto a cada flechita » — Mayúsculas y Minúsculas)
+  // 5. JURADO EVALUADOR (3 miembros con mejor respiración vertical)
   const jurados = [
     formatearNombreDocenteTitleCase(data.juradoPresidente) || 'Por confirmar',
     formatearNombreDocenteTitleCase(data.juradoSecretario) || 'Por confirmar',
@@ -880,9 +924,9 @@ export async function generarFlyerOficialPng(data: FlyerSustentacionInput): Prom
       coords.juradoX,
       coords.juradoYs[i],
       W - coords.juradoX - 40,
-      `500 25px ${FONT_SANS}`,
-      18,
-      25,
+      `500 22px ${FONT_SANS}`,
+      17,
+      22,
       '500',
       FONT_SANS
     );
@@ -895,9 +939,9 @@ export async function generarFlyerOficialPng(data: FlyerSustentacionInput): Prom
     coords.asesorX,
     coords.asesorY,
     W - coords.asesorX - 40,
-    `500 25px ${FONT_SANS}`,
-    18,
-    25,
+    `500 22px ${FONT_SANS}`,
+    17,
+    22,
     '500',
     FONT_SANS
   );
