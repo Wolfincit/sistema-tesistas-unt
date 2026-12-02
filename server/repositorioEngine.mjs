@@ -581,7 +581,7 @@ async function queryUntOaiPmh(queryText = '', size = 40, forceRefresh = false) {
       });
     }
 
-    const limitOut = q ? Math.max(size, 30) : Math.max(size, 100);
+    const limitOut = q ? Math.max(size, 60) : allItems.length;
     const finalItems = filtered.slice(0, limitOut).map(({ issuedSort, ...rest }) => ({
       ...rest,
       enVivoQuery: q

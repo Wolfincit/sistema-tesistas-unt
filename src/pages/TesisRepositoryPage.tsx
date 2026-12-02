@@ -161,20 +161,33 @@ export const TesisRepositoryPage: React.FC = () => {
         limitePorUni: termino.trim() ? 20 : 40,
         force: forzarRefresco
       });
-      setResultadosEnVivo(resp.resultados);
+      const totalAntes = todasLasTesis.length;
+      const fusionDespues = tesisService.fusionarResultados(resp.resultados, todasLasTesis);
+      const nuevasAgregadas = Math.max(0, fusionDespues.length - totalAntes);
+
+      setResultadosEnVivo((prev) => tesisService.fusionarResultados(resp.resultados, prev));
       setFuentesEnVivo(resp.fuentesConsultadas);
       setTotalRemoto(resp.totalEnRepositorios);
       setUltimaConsultaEnVivo(termino.trim());
 
       if (forzarRefresco) {
-        const totalRecibidos = resp.resultados.length;
-        const maxAnio = resp.resultados.reduce((m, r) => Math.max(m, r.anio || 0), 0);
-        if (resp.origen === 'api-en-vivo' && totalRecibidos > 0) {
-          agregarToast(
-            'success',
-            'Sincronización en vivo completada',
-            `Se actualizaron ${totalRecibidos} tesis oficiales en tiempo real${maxAnio >= 2025 ? ` (actualizado hasta ${maxAnio})` : ''}.`
-          );
+        const totalVerificadas = resp.resultados.length;
+        const maxAnio = fusionDespues.reduce((m, r) => Math.max(m, r.anio || 0), 0);
+        const sufijoAnio = maxAnio >= 2025 ? ` · hasta ${maxAnio}` : '';
+        if (resp.origen === 'api-en-vivo' && totalVerificadas > 0) {
+          if (nuevasAgregadas > 0) {
+            agregarToast(
+              'success',
+              'Sincronización completada',
+              `+${nuevasAgregadas} ${nuevasAgregadas === 1 ? 'tesis nueva agregada' : 'tesis nuevas agregadas'} (${totalVerificadas} verificadas en vivo${sufijoAnio}).`
+            );
+          } else {
+            agregarToast(
+              'info',
+              'Repositorio al día',
+              `0 tesis nuevas (${totalVerificadas} verificadas en vivo${sufijoAnio}).`
+            );
+          }
         } else {
           agregarToast(
             'info',
@@ -1009,7 +1022,7 @@ export const TesisRepositoryPage: React.FC = () => {
                       : 'bg-amber-50 text-amber-700 border border-amber-200'
                   }`}
                 >
-                  {f.id}: {f.encontrados > 0 ? `+${f.encontrados}` : 'base'}
+                  {f.id}: {f.encontrados > 0 ? `${f.encontrados} verificadas` : 'base'}
                 </span>
               ))}
             </div>
