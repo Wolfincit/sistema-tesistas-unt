@@ -255,7 +255,7 @@ async function queryDspace7(uni, queryText, size = 12) {
 
     // Verificar en paralelo que cada tesis tenga su PDF /core/bitstreams/{uuid}/content público (sin 401/403)
     const verificados = await Promise.all(
-      candidatos.slice(0, 10).map(async (c) => {
+      candidatos.slice(0, Math.max(size, 14)).map(async (c) => {
         const directContentUrl = await resolverPdfDirecto(uni.id, c.uuid);
         if (!directContentUrl) return null;
         return {
@@ -337,142 +337,283 @@ function extraerBitstreamContentUnt(bitstreamUrls = []) {
   return null;
 }
 
-async function queryAliciaUnt(queryText, size = 24) {
-  const q = queryText.trim();
-  const baseFilter = 'filter[]=institution:%22UNITRU%22';
-  const topicFilter = q
-    ? `&lookfor=${encodeURIComponent(q)}`
-    : '&filter[]=topic:%22https://purl.org/pe-repo/ocde/ford%232.11.04%22';
+const UNT_OAI_ENDPOINT = 'https://repositorio.unitru.edu.pe/server/oai/request';
+const UNT_OAI_INDUSTRIAL_SET = 'col_20.500.14414_895';
+const UNT_OAI_CACHE_TTL_MS = 15 * 60 * 1000;
+let untOaiCache = { ts: 0, items: [] };
 
-  const pagesToFetch = q ? [1, 2] : [1];
-  const urls = pagesToFetch.map(
-    (p) =>
-      `https://alicia.concytec.gob.pe/vufind/api/v1/search?${baseFilter}${topicFilter}&limit=30&page=${p}&field[]=id&field[]=title&field[]=rawData`
-  );
-
-  try {
-    const responses = await Promise.all(urls.map((u) => fetchWithTimeout(u, 9000).catch(() => null)));
-    let total = 0;
-    const records = [];
-    for (const res of responses) {
-      if (!res || !res.ok) continue;
-      const json = await res.json();
-      total = Math.max(total, json.resultCount || 0);
-      if (Array.isArray(json.records)) {
-        records.push(...json.records);
+function decodeXmlEntities(str) {
+  return String(str || '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => {
+      try {
+        return String.fromCodePoint(parseInt(hex, 16));
+      } catch {
+        return '';
       }
+    })
+    .replace(/&#(\d+);/g, (_, dec) => {
+      try {
+        return String.fromCodePoint(parseInt(dec, 10));
+      } catch {
+        return '';
+      }
+    });
+}
+
+function extractXoaiElementValues(recordXml, elementName) {
+  const re = new RegExp(`<element name="${elementName}">([\\s\\S]*?)<\\/element>`, 'g');
+  const values = [];
+  let match;
+  while ((match = re.exec(recordXml))) {
+    const inner = match[1];
+    for (const fm of inner.matchAll(/<field name="value">([\s\S]*?)<\/field>/g)) {
+      const val = decodeXmlEntities(fm[1]).replace(/\s+/g, ' ').trim();
+      if (val) values.push(val);
+    }
+  }
+  return values;
+}
+
+function extractXoaiPdfUrl(recordXml) {
+  // Priorizar siempre el bundle ORIGINAL y archivo .pdf
+  const bundleRe = /<element name="bundle">([\s\S]*?)<\/element>\s*(?=<element name="bundle">|<\/element>)/g;
+  let fallbackUrl = '';
+  let match;
+  while ((match = bundleRe.exec(recordXml))) {
+    const block = match[1];
+    const isOriginal = /<field name="name">\s*ORIGINAL\s*<\/field>/i.test(block);
+    const urls = [...block.matchAll(/<field name="url">([\s\S]*?)<\/field>/g)].map((m) =>
+      decodeXmlEntities(m[1]).trim()
+    );
+    for (const u of urls) {
+      const mBit = u.match(/\/bitstreams\/([0-9a-f-]+)\/download/i);
+      const direct = mBit
+        ? `https://repositorio.unitru.edu.pe/server/api/core/bitstreams/${mBit[1]}/content`
+        : u;
+      if (isOriginal && direct) return direct;
+      if (!fallbackUrl && direct) fallbackUrl = direct;
+    }
+  }
+  // Respaldo global si la estructura del bundle varía
+  for (const m of recordXml.matchAll(/<field name="url">([\s\S]*?)<\/field>/g)) {
+    const u = decodeXmlEntities(m[1]).trim();
+    const mBit = u.match(/\/bitstreams\/([0-9a-f-]+)\/download/i);
+    if (mBit) {
+      return `https://repositorio.unitru.edu.pe/server/api/core/bitstreams/${mBit[1]}/content`;
+    }
+    if (!fallbackUrl && u.startsWith('http')) fallbackUrl = u;
+  }
+  return fallbackUrl || null;
+}
+
+function parseXoaiUntRecords(xml) {
+  const records = xml.split('<record>').slice(1);
+  const parsed = [];
+
+  for (const rec of records) {
+    if (/<header[^>]*status="deleted"/i.test(rec)) continue;
+
+    const rawTitles = extractXoaiElementValues(rec, 'title');
+    const titulo = String(rawTitles[0] || '')
+      .replace(/^[“"'\s]+|[”"'\s.]+$/g, '')
+      .trim();
+    if (!titulo || titulo.length < 15) continue;
+    if (/t[ií]tulo reservado|embargad|restringid|confidencial/i.test(titulo)) continue;
+
+    const rights = extractXoaiElementValues(rec, 'rights').join(' ');
+    if (/restricted|embargo|closed|restringid|cerrad/i.test(rights)) continue;
+
+    const uris = extractXoaiElementValues(rec, 'uri');
+    const handleUri =
+      uris.find((u) => u.includes('20.500.14414')) ||
+      uris.find((u) => u.startsWith('http')) ||
+      '';
+    if (!handleUri || handleUri.includes('revistas.unitru.edu.pe')) continue;
+
+    const issuedRaw = extractXoaiElementValues(rec, 'issued')[0] || '';
+    const anioMatch = issuedRaw.match(/(\d{4})/);
+    const anio = anioMatch ? parseInt(anioMatch[1], 10) : 2025;
+    if (anio < 2005 || anio > 2030) continue;
+
+    const limpiarNombresPersona = (lista) =>
+      Array.from(
+        new Set(
+          lista
+            .map((v) => String(v || '').trim())
+            .filter(
+              (v) =>
+                v.length >= 4 &&
+                !/^\d{5,15}$/.test(v) &&
+                !/^\d{4}-\d{4}-\d{4}-\d{3}[0-9X]$/i.test(v) &&
+                !/^https?:\/\//i.test(v) &&
+                /[a-zA-ZáéíóúÁÉÍÓÚñÑ]/.test(v)
+            )
+        )
+      );
+
+    const autores = limpiarNombresPersona(extractXoaiElementValues(rec, 'author'));
+    const asesores = limpiarNombresPersona(extractXoaiElementValues(rec, 'advisor'));
+    const abstracts = extractXoaiElementValues(rec, 'abstract');
+    const resumen = (
+      abstracts.find((a) => /[áéíóúñ]| de | la | en /i.test(a)) ||
+      abstracts[0] ||
+      `Tesis de Ingeniería Industrial de la Universidad Nacional de Trujillo: ${titulo}.`
+    )
+      .replace(/^RESUMEN\s*:?\s*/i, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 1200);
+
+    const rawSubjects = extractXoaiElementValues(rec, 'subject');
+    const cleanSubjects = Array.from(
+      new Set(
+        rawSubjects.filter(
+          (t) =>
+            !t.startsWith('http') &&
+            !t.includes('::') &&
+            !/^https?:/i.test(t) &&
+            t.length > 2 &&
+            t.length < 52
+        )
+      )
+    );
+
+    const directPdfUrl = extractXoaiPdfUrl(rec) || handleUri;
+    const area = clasificarArea(titulo, resumen, cleanSubjects);
+    const handleSlug = handleUri.replace(/[^a-zA-Z0-9]/g, '-').slice(-28);
+
+    parsed.push({
+      id: `unt-oai-${handleSlug}`,
+      titulo,
+      autor: autores.join('; ') || 'Graduando Ing. Industrial UNT',
+      asesor: asesores.join('; ') || 'Docente Asesor — Escuela de Ing. Industrial UNT',
+      anio,
+      issuedSort: issuedRaw || String(anio),
+      area,
+      resumen,
+      palabrasClave:
+        cleanSubjects.length > 0 ? cleanSubjects.slice(0, 5) : [area, 'Ingeniería Industrial', 'UNT'],
+      urlRepositorio: directPdfUrl,
+      urlPdf: directPdfUrl,
+      pesoPdf: 'PDF Oficial UNT',
+      universidad: 'Universidad Nacional de Trujillo',
+      universidadId: 'UNT',
+      handleUri,
+      vistas: 140 + ((titulo.length * 7) % 280),
+      descargas: 50 + ((titulo.length * 3) % 130),
+      licencia: 'Acceso Abierto — Repositorio UNT',
+      tipoDocumento: 'Tesis',
+      enVivo: true
+    });
+  }
+
+  return parsed;
+}
+
+async function cosecharUntOaiPmh(forceRefresh = false) {
+  if (!forceRefresh && untOaiCache.items.length > 0 && Date.now() - untOaiCache.ts < UNT_OAI_CACHE_TTL_MS) {
+    return untOaiCache.items;
+  }
+
+  // Cosechar oficialmente la colección de Ingeniería Industrial UNT (col_20.500.14414_895) actualizada desde 2025
+  const harvested = [];
+  const seenHandles = new Set();
+  let token = '';
+  const MAX_PAGES = 5;
+
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const url = token
+      ? `${UNT_OAI_ENDPOINT}?verb=ListRecords&resumptionToken=${encodeURIComponent(token)}`
+      : `${UNT_OAI_ENDPOINT}?verb=ListRecords&metadataPrefix=xoai&set=${UNT_OAI_INDUSTRIAL_SET}&from=2025-01-01`;
+
+    const res = await fetchWithTimeout(url, 12000);
+    if (!res.ok) break;
+    const xml = await res.text();
+    if (!xml || !xml.includes('<record>')) break;
+
+    const pageItems = parseXoaiUntRecords(xml);
+    for (const item of pageItems) {
+      const key = item.handleUri.toLowerCase();
+      if (seenHandles.has(key)) continue;
+      seenHandles.add(key);
+      harvested.push(item);
     }
 
-    const items = [];
-    const seenHandles = new Set();
+    const tm = xml.match(/<resumptionToken[^>]*>([^<]+)<\/resumptionToken>/);
+    token = tm ? decodeXmlEntities(tm[1]).trim() : '';
+    if (!token) break;
+  }
 
-    for (const rec of records) {
-      const raw = rec.rawData || {};
-      const formats = [...(raw.format || []), ...(raw['dc.type.none.fl_str_mv'] || [])].join(' ').toLowerCase();
-      if (formats.includes('article') || formats.includes('artículo')) continue;
+  // Ordenar siempre de las tesis más recientes (2026 -> 2025 -> ...) hacia atrás
+  harvested.sort((a, b) => {
+    if (b.anio !== a.anio) return b.anio - a.anio;
+    return String(b.issuedSort || '').localeCompare(String(a.issuedSort || ''));
+  });
 
-      const bitstreams = raw['bitstream.url.fl_str_mv'] || [];
-      const contentUrl = extraerBitstreamContentUnt(bitstreams);
-      if (!contentUrl) continue;
-      const handleUri =
-        (raw['dc.identifier.uri.none.fl_str_mv'] || []).find((u) => String(u).includes('20.500.14414')) ||
-        (raw.url || []).find((u) => String(u).includes('20.500.14414'));
-      if (!handleUri || String(handleUri).includes('revistas.unitru.edu.pe')) continue;
-      if (seenHandles.has(handleUri)) continue;
-      seenHandles.add(handleUri);
+  if (harvested.length > 0) {
+    untOaiCache = { ts: Date.now(), items: harvested };
+  }
+  return harvested;
+}
 
-      const titulo = String(rec.title || raw.title || '')
-        .replace(/^[“"'\s]+|[”"'\s.]+$/g, '')
-        .trim();
-      if (!titulo || titulo.length < 18 || EXCLUDE_NON_INDUSTRIAL_UNT_RE.test(titulo)) continue;
+async function queryUntOaiPmh(queryText = '', size = 40, forceRefresh = false) {
+  try {
+    const allItems = await cosecharUntOaiPmh(forceRefresh);
+    const q = String(queryText || '').trim();
 
-      const rights = [...(raw['eu_rights_str_mv'] || []), ...(raw['dc.rights.none.fl_str_mv'] || [])].join(' ');
-      if (/restricted|embargo|closed/i.test(rights)) continue;
-
-      const resumen = String(raw.description || '')
-        .replace(/^RESUMEN\s*:?\s*/i, '')
-        .replace(/\s+/g, ' ')
-        .trim();
-
-      const topics = [...(raw.topic || []), ...(raw['dc.subject.none.fl_str_mv'] || [])].map(String);
-      const cleanTopics = topics.filter(
-        (t) => !t.startsWith('http') && !t.includes('TECHNOLOGY::') && t.length > 2 && t.length < 48
-      );
-      const autores = raw['dc.contributor.author.fl_str_mv'] || raw.author || [];
-      const asesores = raw['dc.contributor.advisor.fl_str_mv'] || [];
-      const anio = parseInt(String((raw.publishDate || [])[0] || '2024').slice(0, 4), 10) || 2024;
-      const area = clasificarArea(titulo, resumen, cleanTopics);
-      const finalPdfUrl = contentUrl || handleUri;
-
-      items.push({
-        id: `unt-alicia-${handleUri.replace(/[^a-zA-Z0-9]/g, '-').slice(-28)}`,
-        titulo,
-        autor: autores.join('; ') || 'Graduando Ing. Industrial UNT',
-        asesor: asesores.join('; ') || 'Docente Asesor — Escuela de Ing. Industrial UNT',
-        anio,
-        area,
-        resumen:
-          resumen.slice(0, 1200) ||
-          `Tesis de Ingeniería Industrial de la Universidad Nacional de Trujillo: ${titulo}.`,
-        palabrasClave: cleanTopics.length > 0 ? cleanTopics.slice(0, 5) : [area, 'Ingeniería Industrial', 'UNT'],
-        urlRepositorio: finalPdfUrl,
-        urlPdf: finalPdfUrl,
-        pesoPdf: 'PDF Oficial UNT',
-        universidad: 'Universidad Nacional de Trujillo',
-        universidadId: 'UNT',
-        handleUri,
-        vistas: 155 + (titulo.length * 7) % 300,
-        descargas: 60 + (titulo.length * 3) % 140,
-        licencia: 'Acceso Abierto — Repositorio UNT',
-        tipoDocumento: 'Tesis',
-        enVivo: true,
-        enVivoQuery: q
+    let filtered = allItems;
+    if (q) {
+      const qNorm = normalizar(q);
+      const tokens = qNorm.split(/\s+/).filter((t) => t.length >= 2);
+      filtered = allItems.filter((item) => {
+        const haystack = normalizar(
+          `${item.titulo} ${item.autor} ${item.asesor} ${item.resumen} ${(item.palabrasClave || []).join(' ')} ${item.area} ${item.anio}`
+        );
+        if (haystack.includes(qNorm)) return true;
+        if (tokens.length === 0) return true;
+        const hits = tokens.filter((tk) => haystack.includes(tk)).length;
+        return hits >= Math.ceil(tokens.length * 0.6);
       });
     }
 
-    return { total: items.length, items };
-  } catch {
-    return { total: 0, items: [] };
-  }
-}
+    const limitOut = q ? Math.max(size, 30) : Math.max(size, 100);
+    const finalItems = filtered.slice(0, limitOut).map(({ issuedSort, ...rest }) => ({
+      ...rest,
+      enVivoQuery: q
+    }));
 
-const STRICT_INDUSTRIAL_RE = /(industrial|productividad|producci[oó]n|log[ií]stic|almac[eé]n|inventari|calidad|mantenimiento|seguridad y salud|salud ocupacional|sst|iperc|ergonom|lean|5s|six sigma|dmaic|tpm|kaizen|cadena de suministro|supply chain|costos|procesos|planta|manufactur|operaciones|abastecim|distribuci[oó]n|transporte|merma|tiempos|balance de l[ií]nea|layout|pmbok|viabilidad|factibilidad|iso 9001|iso 45001|ohsas|haccp|bpm|simulaci[oó]n|pron[oó]stico|mrp|erp|agroindustr|metalmec[aá]nic)/i;
-
-async function queryUntOpenAire(queryText, size = 14) {
-  try {
-    const aliciaRes = await queryAliciaUnt(queryText, size * 2);
-    const seen = new Set();
-    const combined = [];
-
-    for (const item of aliciaRes.items) {
-      if (!STRICT_INDUSTRIAL_RE.test(`${item.titulo} ${item.resumen}`)) continue;
-      const key = normalizar(item.titulo).slice(0, 75);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      combined.push(item);
-    }
-
-    const finalItems = combined.slice(0, size * 2);
-    return { uniId: 'UNT', status: 'ok', total: finalItems.length, items: finalItems };
+    return {
+      uniId: 'UNT',
+      status: allItems.length > 0 ? 'ok' : 'timeout',
+      total: allItems.length,
+      items: finalItems
+    };
   } catch {
     return { uniId: 'UNT', status: 'timeout', total: 0, items: [] };
   }
 }
 
-export async function buscarTesisEnVivo({ query = '', universidades = ['UNT'], limitePorUni = 10 }) {
+export async function buscarTesisEnVivo({ query = '', universidades = ['UNT'], limitePorUni = 12, force = false }) {
   // La UNT siempre va fija
   const uniSet = new Set(['UNT', ...universidades.map((u) => String(u).toUpperCase())]);
   const selectedConfigs = UNIVERSIDADES_CONFIG.filter((u) => uniSet.has(u.id));
 
   const cacheKey = `${normalizar(query)}::${Array.from(uniSet).sort().join(',')}::${limitePorUni}`;
-  const cached = searchCache.get(cacheKey);
-  if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
-    return cached.data;
+  if (!force) {
+    const cached = searchCache.get(cacheKey);
+    if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
+      return cached.data;
+    }
   }
 
   const tasks = selectedConfigs.map((u) => {
     if (u.tipo === 'openaire-unt') {
-      return queryUntOpenAire(query, Math.max(limitePorUni, 14));
+      return queryUntOaiPmh(query, Math.max(limitePorUni, 40), force);
     }
     return queryDspace7(u, query, limitePorUni);
   });

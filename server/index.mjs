@@ -272,10 +272,11 @@ export async function handleApiRequest(req, res) {
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
-    const limitePorUni = Math.min(20, Math.max(4, parseInt(urlObj.searchParams.get('limit') || '10', 10) || 10));
+    const limitePorUni = Math.min(60, Math.max(4, parseInt(urlObj.searchParams.get('limit') || '12', 10) || 12));
+    const force = urlObj.searchParams.get('force') === '1';
 
     try {
-      const data = await buscarTesisEnVivo({ query, universidades, limitePorUni });
+      const data = await buscarTesisEnVivo({ query, universidades, limitePorUni, force });
       res.statusCode = 200;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.end(JSON.stringify(data));

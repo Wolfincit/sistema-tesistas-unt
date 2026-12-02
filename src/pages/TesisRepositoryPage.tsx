@@ -145,8 +145,12 @@ export const TesisRepositoryPage: React.FC = () => {
     return ['UNT', ...unisNacionalesSeleccionadas];
   }, [referenciasActivas, unisNacionalesSeleccionadas]);
 
-  // Ejecutar búsqueda en tiempo real contra DSpace 7 (Top 8 Perú) + OpenAIRE (UNT)
-  const ejecutarBusquedaEnVivo = async (termino: string, unisOverride?: UniversidadId[]) => {
+  // Ejecutar búsqueda / sincronización en tiempo real contra OAI-PMH oficial (UNT) + DSpace 7 (Perú)
+  const ejecutarBusquedaEnVivo = async (
+    termino: string,
+    unisOverride?: UniversidadId[],
+    forzarRefresco = false
+  ) => {
     const unisObjetivo = unisOverride || universidadesActivas;
     setBuscandoEnVivo(true);
     setPaginaActual(1);
@@ -154,14 +158,39 @@ export const TesisRepositoryPage: React.FC = () => {
       const resp = await tesisService.buscarEnVivo({
         query: termino,
         universidades: unisObjetivo,
-        limitePorUni: termino.trim() ? 12 : 8
+        limitePorUni: termino.trim() ? 20 : 40,
+        force: forzarRefresco
       });
       setResultadosEnVivo(resp.resultados);
       setFuentesEnVivo(resp.fuentesConsultadas);
       setTotalRemoto(resp.totalEnRepositorios);
       setUltimaConsultaEnVivo(termino.trim());
+
+      if (forzarRefresco) {
+        const totalRecibidos = resp.resultados.length;
+        const maxAnio = resp.resultados.reduce((m, r) => Math.max(m, r.anio || 0), 0);
+        if (resp.origen === 'api-en-vivo' && totalRecibidos > 0) {
+          agregarToast(
+            'success',
+            'Sincronización en vivo completada',
+            `Se actualizaron ${totalRecibidos} tesis oficiales en tiempo real${maxAnio >= 2025 ? ` (actualizado hasta ${maxAnio})` : ''}.`
+          );
+        } else {
+          agregarToast(
+            'info',
+            'Catálogo verificado activo',
+            'Los repositorios externos tardaron en responder; se mantiene disponible el catálogo verificado completo.'
+          );
+        }
+      }
     } catch {
-      // Mantiene catálogo verificado sin romper la interfaz
+      if (forzarRefresco) {
+        agregarToast(
+          'warning',
+          'Sin respuesta en vivo',
+          'No se pudo conectar en este momento con el repositorio externo; el catálogo verificado sigue disponible.'
+        );
+      }
     } finally {
       setBuscandoEnVivo(false);
     }
@@ -235,8 +264,9 @@ export const TesisRepositoryPage: React.FC = () => {
       asesor: asesorSeleccionado !== 'TODOS' ? asesorSeleccionado : inputAsesor
     });
     const setAnios = new Set<number>();
+    const maxAnioPermitido = new Date().getFullYear() + 2;
     baseAnios.forEach((t) => {
-      if (t.anio >= 2010 && t.anio <= 2027) setAnios.add(t.anio);
+      if (t.anio >= 2010 && t.anio <= maxAnioPermitido) setAnios.add(t.anio);
     });
     return Array.from(setAnios).sort((a, b) => b - a);
   }, [todasLasTesis, busqueda, universidadesActivas, tipoDocSeleccionado, areaSeleccionada, asesorSeleccionado, inputAsesor]);
@@ -719,7 +749,7 @@ export const TesisRepositoryPage: React.FC = () => {
             <div className="flex items-center gap-2 ml-auto">
               <button
                 type="button"
-                onClick={() => ejecutarBusquedaEnVivo(busqueda)}
+                onClick={() => ejecutarBusquedaEnVivo(busqueda, undefined, true)}
                 disabled={buscandoEnVivo}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#082F64] border border-blue-200 text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50"
               >

@@ -439,10 +439,11 @@ export const tesisService = {
     query: string;
     universidades: UniversidadId[];
     limitePorUni?: number;
+    force?: boolean;
   }): Promise<LiveSearchResponse> {
     const unisSet = new Set<UniversidadId>(['UNT', ...params.universidades]);
     const unisList = Array.from(unisSet);
-    const limite = params.limitePorUni || 10;
+    const limite = params.limitePorUni || 16;
 
     try {
       const searchParams = new URLSearchParams({
@@ -450,9 +451,12 @@ export const tesisService = {
         universidades: unisList.join(','),
         limit: String(limite)
       });
+      if (params.force) {
+        searchParams.set('force', '1');
+      }
 
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 11000);
+      const timeout = setTimeout(() => controller.abort(), 24000);
       const res = await fetch(`/api/repositorio/buscar?${searchParams.toString()}`, {
         signal: controller.signal,
         headers: { Accept: 'application/json' }
