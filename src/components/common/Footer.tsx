@@ -118,15 +118,14 @@ export const Footer: React.FC = () => {
                 </a>
               </div>
 
-              <span className="text-slate-300 hidden sm:inline">·</span>
-
               <button
                 type="button"
                 onClick={() => setModalIaAbierto(true)}
-                className="inline-flex items-center gap-1 font-medium text-[#082F64] hover:text-[#1765B5] hover:underline cursor-pointer transition-colors"
+                title="Declaración de uso de IA"
+                aria-label="Declaración de uso de IA"
+                className="inline-flex items-center justify-center p-1 rounded-md text-slate-300 hover:text-amber-500 hover:bg-slate-100 cursor-pointer transition-colors"
               >
-                <Sparkles className="w-3 h-3 text-amber-500" />
-                <span>Declaración de IA</span>
+                <Sparkles className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
