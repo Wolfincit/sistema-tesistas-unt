@@ -999,6 +999,12 @@ export const SecretariaLogisticsPage: React.FC = () => {
   const [tesistasChecks, setTesistasChecks] = useState<string[]>([]);
   const [juradoChecks, setJuradoChecks] = useState<string[]>([]);
   const [busquedaTesistaCheck, setBusquedaTesistaCheck] = useState<string>('');
+  const [mostrarTodosTesistasCheck, setMostrarTodosTesistasCheck] = useState<boolean>(false);
+  const [editCorreoTesista, setEditCorreoTesista] = useState<{
+    segId: string;
+    cual: 1 | 2;
+    correo: string;
+  } | null>(null);
   const [busquedaJuradoCheck, setBusquedaJuradoCheck] = useState<string>('');
   const [enviandoCorreo, setEnviandoCorreo] = useState<boolean>(false);
   const [confirmacionEnvio, setConfirmacionEnvio] = useState<{
@@ -1361,6 +1367,9 @@ export const SecretariaLogisticsPage: React.FC = () => {
     const modSeg: ModalidadTrabajoId = seg.modalidadTrabajo || 'tesis';
 
     setTesistaDespachoActivoId(seg.id);
+    setMostrarTodosTesistasCheck(false);
+    setEditCorreoTesista(null);
+    setBusquedaTesistaCheck('');
     setModalidadDespacho(modSeg);
     setPlantillaCorreoActiva('jurados');
     setAdjuntarColacionFijo(false);
@@ -3683,58 +3692,96 @@ export const SecretariaLogisticsPage: React.FC = () => {
 
             {/* DERECHA (5 cols): PASO 2 — SELECCIONAR CORREOS (TESISTAS Y JURADO SINCRONIZADOS) */}
             <div className="lg:col-span-5 space-y-4">
-              {/* LISTA 1: TESISTAS (SINCRONIZADA CON SEGUIMIENTO) */}
-              <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                    <Users className="w-4 h-4 text-unt-blue" />
-                    <span>Correos de Tesistas</span>
-                  </h4>
-                  <div className="flex items-center gap-1 text-[11px]">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setTesistasChecks(
-                          Array.from(
-                            new Set(
-                              seguimientos
-                                .flatMap((s) => [s.tesistaCorreo, s.tesista2Correo || ''])
-                                .map((c) => c.trim().toLowerCase())
-                                .filter((c) => c.includes('@'))
-                            )
-                          )
-                        )
-                      }
-                      className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 font-semibold cursor-pointer"
-                    >
-                      Todos
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTesistasChecks([])}
-                      className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-500 cursor-pointer"
-                    >
-                      Limpiar
-                    </button>
-                  </div>
-                </div>
+              {/* LISTA 1: TESISTAS (FILTRADA AUTOMÁTICAMENTE AL FLYER ACTIVO PARA EVITAR ENVÍOS CRUZADOS) */}
+              {(() => {
+                const segActivoDespacho =
+                  seguimientos.find((s) => s.id === tesistaDespachoActivoId) ||
+                  (flyerDatosActivos?.tesistaNombre
+                    ? seguimientos.find(
+                        (s) =>
+                          normalizarClaveNombre(s.tesistaNombre) ===
+                          normalizarClaveNombre(flyerDatosActivos.tesistaNombre)
+                      )
+                    : undefined);
 
-                <input
-                  type="text"
-                  value={busquedaTesistaCheck}
-                  onChange={(e) => setBusquedaTesistaCheck(e.target.value)}
-                  placeholder="Buscar tesista..."
-                  className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs"
-                />
+                const tieneFlyerActivo = Boolean(segActivoDespacho || flyerDatosActivos?.tesistaNombre);
+                const modoSoloFlyer = tieneFlyerActivo && !mostrarTodosTesistasCheck;
 
-                <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
-                  {seguimientos
+                type TesistaFilaDespacho = {
+                  key: string;
+                  segId?: string;
+                  cual: 1 | 2;
+                  nombre: string;
+                  correo: string;
+                  pareja: boolean;
+                };
+
+                let filasTesistas: TesistaFilaDespacho[] = [];
+                if (modoSoloFlyer) {
+                  if (segActivoDespacho) {
+                    filasTesistas.push({
+                      key: `${segActivoDespacho.id}-1`,
+                      segId: segActivoDespacho.id,
+                      cual: 1,
+                      nombre: segActivoDespacho.tesistaNombre,
+                      correo: segActivoDespacho.tesistaCorreo || '',
+                      pareja: Boolean(segActivoDespacho.tesista2Nombre)
+                    });
+                    if (segActivoDespacho.tesista2Nombre) {
+                      filasTesistas.push({
+                        key: `${segActivoDespacho.id}-2`,
+                        segId: segActivoDespacho.id,
+                        cual: 2,
+                        nombre: segActivoDespacho.tesista2Nombre,
+                        correo: segActivoDespacho.tesista2Correo || '',
+                        pareja: true
+                      });
+                    }
+                  } else if (flyerDatosActivos?.tesistaNombre) {
+                    const sustMatch = sustentaciones.find(
+                      (su) =>
+                        normalizarClaveNombre(su.tesistaNombre) ===
+                        normalizarClaveNombre(flyerDatosActivos.tesistaNombre)
+                    );
+                    filasTesistas.push({
+                      key: 'flyer-activo-1',
+                      cual: 1,
+                      nombre: flyerDatosActivos.tesistaNombre,
+                      correo: sustMatch?.tesistaCorreo || '',
+                      pareja: Boolean(flyerDatosActivos.segundoBachiller)
+                    });
+                    if (flyerDatosActivos.segundoBachiller) {
+                      filasTesistas.push({
+                        key: 'flyer-activo-2',
+                        cual: 2,
+                        nombre: flyerDatosActivos.segundoBachiller,
+                        correo: sustMatch?.tesista2Correo || '',
+                        pareja: true
+                      });
+                    }
+                  }
+                } else {
+                  filasTesistas = seguimientos
                     .flatMap((s) => {
-                      const items = [
-                        { key: `${s.id}-1`, nombre: s.tesistaNombre, correo: s.tesistaCorreo || '', pareja: Boolean(s.tesista2Nombre) }
+                      const items: TesistaFilaDespacho[] = [
+                        {
+                          key: `${s.id}-1`,
+                          segId: s.id,
+                          cual: 1,
+                          nombre: s.tesistaNombre,
+                          correo: s.tesistaCorreo || '',
+                          pareja: Boolean(s.tesista2Nombre)
+                        }
                       ];
                       if (s.tesista2Nombre) {
-                        items.push({ key: `${s.id}-2`, nombre: s.tesista2Nombre, correo: s.tesista2Correo || '', pareja: true });
+                        items.push({
+                          key: `${s.id}-2`,
+                          segId: s.id,
+                          cual: 2,
+                          nombre: s.tesista2Nombre,
+                          correo: s.tesista2Correo || '',
+                          pareja: true
+                        });
                       }
                       return items;
                     })
@@ -3743,72 +3790,271 @@ export const SecretariaLogisticsPage: React.FC = () => {
                         !busquedaTesistaCheck.trim() ||
                         t.nombre.toLowerCase().includes(busquedaTesistaCheck.toLowerCase()) ||
                         t.correo.toLowerCase().includes(busquedaTesistaCheck.toLowerCase())
-                    )
-                    .map((t) => {
-                      const correoLow = t.correo.trim().toLowerCase();
-                      const tieneCorreo = correoLow.includes('@');
-                      const marcado = tieneCorreo && tesistasChecks.includes(correoLow);
-                      return (
-                        <div
-                          key={t.key}
-                          className={`flex items-center justify-between p-2.5 text-xs ${marcado ? 'bg-blue-50/80' : 'hover:bg-slate-50'
-                            }`}
+                    );
+                }
+
+                const correosValidosVisibles = Array.from(
+                  new Set(
+                    filasTesistas
+                      .map((t) => t.correo.trim().toLowerCase())
+                      .filter((c) => c.includes('@'))
+                  )
+                );
+
+                const guardarCorreoRapido = async (segId: string, cual: 1 | 2, rawCorreo: string) => {
+                  const limpio = rawCorreo.trim().toLowerCase();
+                  if (limpio && !limpio.includes('@')) {
+                    agregarToast('warning', 'Correo inválido', 'Ingresa un correo válido que incluya "@".');
+                    return;
+                  }
+                  const segAnterior = seguimientos.find((s) => s.id === segId);
+                  const correoAnterior =
+                    cual === 1
+                      ? (segAnterior?.tesistaCorreo || '').trim().toLowerCase()
+                      : (segAnterior?.tesista2Correo || '').trim().toLowerCase();
+
+                  const segActualizados = seguimientos.map((s) =>
+                    s.id === segId
+                      ? cual === 1
+                        ? { ...s, tesistaCorreo: limpio }
+                        : { ...s, tesista2Correo: limpio || undefined }
+                      : s
+                  );
+                  setSeguimientos(segActualizados);
+                  await logisticaSecretariaService.saveSeguimientos(segActualizados);
+
+                  if (sustentaciones.some((su) => su.tesistaId === segId)) {
+                    const sustActualizadas = sustentaciones.map((su) =>
+                      su.tesistaId === segId
+                        ? cual === 1
+                          ? { ...su, tesistaCorreo: limpio }
+                          : { ...su, tesista2Correo: limpio || undefined }
+                        : su
+                    );
+                    setSustentaciones(sustActualizadas);
+                    await logisticaSecretariaService.saveSustentacionesJueves(sustActualizadas);
+                  }
+
+                  setTesistasChecks((prev) => {
+                    const sinAnterior = correoAnterior ? prev.filter((c) => c !== correoAnterior) : prev;
+                    if (limpio && (plantillaCorreoActiva === 'tesistas' || prev.includes(correoAnterior))) {
+                      return Array.from(new Set([...sinAnterior, limpio]));
+                    }
+                    return sinAnterior;
+                  });
+
+                  setEditCorreoTesista(null);
+                  agregarToast(
+                    'success',
+                    'Correo guardado',
+                    limpio ? `Se actualizó el correo a ${limpio}.` : 'Se limpió el correo del tesista.'
+                  );
+                };
+
+                return (
+                  <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-sm font-bold text-slate-900 flex items-center gap-1.5 min-w-0">
+                        <Users className="w-4 h-4 text-unt-blue shrink-0" />
+                        <span className="truncate">Correos de Tesistas</span>
+                      </h4>
+                      <div className="flex items-center gap-1 text-[11px] shrink-0">
+                        <button
+                          type="button"
+                          disabled={correosValidosVisibles.length === 0}
+                          onClick={() => setTesistasChecks(correosValidosVisibles)}
+                          className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                         >
-                          <label
-                            className={`flex items-center gap-2.5 min-w-0 flex-1 ${
-                              tieneCorreo ? 'cursor-pointer' : 'cursor-default'
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              disabled={!tieneCorreo}
-                              checked={marcado}
-                              onChange={(e) => {
-                                if (!tieneCorreo) return;
-                                if (e.target.checked) {
-                                  setTesistasChecks((prev) =>
-                                    Array.from(new Set([...prev, correoLow]))
-                                  );
-                                } else {
-                                  setTesistasChecks((prev) => prev.filter((c) => c !== correoLow));
-                                }
-                              }}
-                              className="w-4 h-4 rounded text-unt-blue cursor-pointer disabled:opacity-40"
-                            />
-                            <div className="min-w-0">
-                              <div className="font-bold text-slate-900 truncate flex items-center gap-1.5">
-                                <span className="truncate">{t.nombre}</span>
-                                {t.pareja && (
-                                  <span className="px-1 py-0.5 rounded bg-sky-100 text-sky-900 text-[9px] font-black shrink-0">
-                                    Pareja
-                                  </span>
+                          Todos
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setTesistasChecks([])}
+                          className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-500 cursor-pointer"
+                        >
+                          Limpiar
+                        </button>
+                      </div>
+                    </div>
+
+                    {!modoSoloFlyer && (
+                      <input
+                        type="text"
+                        value={busquedaTesistaCheck}
+                        onChange={(e) => setBusquedaTesistaCheck(e.target.value)}
+                        placeholder="Buscar tesista..."
+                        className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs"
+                      />
+                    )}
+
+                    <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
+                      {filasTesistas.length === 0 ? (
+                        <div className="p-3 text-xs text-slate-500 text-center">
+                          Elige un tesista arriba en <strong>Preparar Jueves en 1 Clic</strong> para ver sus correos.
+                        </div>
+                      ) : (
+                        filasTesistas.map((t) => {
+                          const correoLow = t.correo.trim().toLowerCase();
+                          const tieneCorreo = correoLow.includes('@');
+                          const marcado = tieneCorreo && tesistasChecks.includes(correoLow);
+                          const editandoEstaFila =
+                            Boolean(t.segId) &&
+                            editCorreoTesista?.segId === t.segId &&
+                            editCorreoTesista?.cual === t.cual;
+
+                          return (
+                            <div
+                              key={t.key}
+                              className={`p-2.5 text-xs ${marcado ? 'bg-blue-50/80' : 'hover:bg-slate-50'}`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <label
+                                  className={`flex items-center gap-2.5 min-w-0 flex-1 ${
+                                    tieneCorreo ? 'cursor-pointer' : 'cursor-default'
+                                  }`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    disabled={!tieneCorreo}
+                                    checked={marcado}
+                                    onChange={(e) => {
+                                      if (!tieneCorreo) return;
+                                      if (e.target.checked) {
+                                        setTesistasChecks((prev) =>
+                                          Array.from(new Set([...prev, correoLow]))
+                                        );
+                                      } else {
+                                        setTesistasChecks((prev) => prev.filter((c) => c !== correoLow));
+                                      }
+                                    }}
+                                    className="w-4 h-4 rounded text-unt-blue cursor-pointer disabled:opacity-40"
+                                  />
+                                  <div className="min-w-0">
+                                    <div className="font-bold text-slate-900 truncate flex items-center gap-1.5">
+                                      <span className="truncate">{t.nombre}</span>
+                                      {t.pareja && (
+                                        <span className="px-1 py-0.5 rounded bg-sky-100 text-sky-900 text-[9px] font-black shrink-0">
+                                          Pareja
+                                        </span>
+                                      )}
+                                    </div>
+                                    {!editandoEstaFila && (
+                                      <div
+                                        className={`font-mono text-[11px] truncate ${
+                                          tieneCorreo ? 'text-unt-blue' : 'text-amber-600'
+                                        }`}
+                                      >
+                                        {tieneCorreo ? t.correo : 'Sin correo registrado'}
+                                      </div>
+                                    )}
+                                  </div>
+                                </label>
+
+                                {t.segId && !editandoEstaFila && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setEditCorreoTesista({
+                                        segId: t.segId!,
+                                        cual: t.cual,
+                                        correo: t.correo
+                                      })
+                                    }
+                                    title={tieneCorreo ? 'Editar correo del tesista' : 'Agregar correo del tesista'}
+                                    aria-label={tieneCorreo ? 'Editar correo del tesista' : 'Agregar correo del tesista'}
+                                    className={`p-1.5 rounded-lg shrink-0 cursor-pointer transition-colors ${
+                                      tieneCorreo
+                                        ? 'text-slate-400 hover:text-[#0C4D96] hover:bg-blue-50'
+                                        : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200'
+                                    }`}
+                                  >
+                                    {tieneCorreo ? <Edit3 className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                                  </button>
                                 )}
                               </div>
-                              <div
-                                className={`font-mono text-[11px] truncate ${
-                                  tieneCorreo ? 'text-unt-blue' : 'text-amber-600'
-                                }`}
-                              >
-                                {tieneCorreo ? t.correo : 'Sin correo registrado'}
-                              </div>
-                            </div>
-                          </label>
-                        </div>
-                      );
-                    })}
-                </div>
 
-                {/* Correo puntual adicional sin ensuciar el padrón de Trámites */}
-                <div className="pt-1">
-                  <input
-                    type="email"
-                    value={nuevoTesistaCorreo}
-                    onChange={(e) => setNuevoTesistaCorreo(e.target.value)}
-                    placeholder="Otro correo puntual opcional (ej. trabajo@empresa.com)..."
-                    className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono"
-                  />
-                </div>
-              </div>
+                              {editandoEstaFila && editCorreoTesista && (
+                                <div className="mt-2 pl-6 flex items-center gap-1.5">
+                                  <input
+                                    type="email"
+                                    autoFocus
+                                    value={editCorreoTesista.correo}
+                                    onChange={(e) =>
+                                      setEditCorreoTesista({ ...editCorreoTesista, correo: e.target.value })
+                                    }
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        guardarCorreoRapido(
+                                          editCorreoTesista.segId,
+                                          editCorreoTesista.cual,
+                                          editCorreoTesista.correo
+                                        );
+                                      } else if (e.key === 'Escape') {
+                                        setEditCorreoTesista(null);
+                                      }
+                                    }}
+                                    placeholder="alumno@unitru.edu.pe"
+                                    className="flex-1 min-w-0 px-2.5 py-1 rounded-lg border border-blue-300 bg-white text-[11px] font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      guardarCorreoRapido(
+                                        editCorreoTesista.segId,
+                                        editCorreoTesista.cual,
+                                        editCorreoTesista.correo
+                                      )
+                                    }
+                                    className="px-2.5 py-1 rounded-lg bg-[#082F64] hover:bg-[#0C4D96] text-white text-[10px] font-bold cursor-pointer shrink-0"
+                                  >
+                                    Guardar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditCorreoTesista(null)}
+                                    className="p-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer shrink-0"
+                                    title="Cancelar"
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+
+                    {/* Correo puntual adicional + enlace discreto para ver todo el padrón si alguna vez hace falta */}
+                    <div className="pt-1 space-y-1.5">
+                      <input
+                        type="email"
+                        value={nuevoTesistaCorreo}
+                        onChange={(e) => setNuevoTesistaCorreo(e.target.value)}
+                        placeholder="Otro correo puntual opcional (ej. trabajo@empresa.com)..."
+                        className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-mono"
+                      />
+                      {tieneFlyerActivo && seguimientos.length > 1 && (
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMostrarTodosTesistasCheck((v) => !v);
+                              setBusquedaTesistaCheck('');
+                            }}
+                            className="text-[10.5px] font-semibold text-slate-400 hover:text-[#0C4D96] hover:underline cursor-pointer"
+                          >
+                            {mostrarTodosTesistasCheck
+                              ? '← Mostrar solo tesistas de este flyer'
+                              : `Ver todos los tesistas del padrón (${seguimientos.length})`}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* LISTA 2: JURADO (INGENIEROS) */}
               <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3">
@@ -3987,18 +4233,6 @@ export const SecretariaLogisticsPage: React.FC = () => {
                           </label>
 
                           <div className="flex items-center gap-0.5 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditIngId(ing.id);
-                                setEditIngNombre(ing.nombre);
-                                setEditIngCorreo(ing.correo);
-                              }}
-                              className="p-1 text-slate-400 hover:text-[#082F64] cursor-pointer"
-                              title="Editar nombre o correo"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
                             <button
                               type="button"
                               onClick={() =>
