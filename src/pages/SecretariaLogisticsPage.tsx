@@ -1536,6 +1536,10 @@ export const SecretariaLogisticsPage: React.FC = () => {
       setInputCorreoManual('');
       agregarToast('success', 'Despacho y Aviso Completados', res.message);
     } catch (err: any) {
+      logisticaSecretariaService
+        .getEmailStatus()
+        .then((st) => setEmailStatus(st))
+        .catch(() => {});
       agregarToast('error', 'No se pudo enviar desde el servidor', err?.message || 'Error de envío.');
     } finally {
       setEnviandoCorreo(false);
@@ -2684,12 +2688,16 @@ export const SecretariaLogisticsPage: React.FC = () => {
             <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <strong>
-                  {emailStatus.serverTransportReady
+                  {emailStatus.oauthExpired
+                    ? `El permiso de Google para ${emailStatus.oauthEmail || emailStatus.senderEmail} caducó:`
+                    : emailStatus.serverTransportReady
                     ? `Envío listo (respaldo activo) · Remitente institucional: ${emailStatus.senderEmail}`
                     : 'Activa tu correo @unitru.edu.pe una sola vez:'}
                 </strong>{' '}
                 <span>
-                  {emailStatus.oauthConfigured
+                  {emailStatus.oauthExpired
+                    ? 'Pulsa el botón para renovar el permiso de tu cuenta @unitru.edu.pe en 1 clic y seguir enviando directo.'
+                    : emailStatus.oauthConfigured
                     ? 'Pulsa el botón para dar permiso a tu cuenta @unitru.edu.pe y enviar directo desde aquí sin abrir Gmail.'
                     : 'Los avisos al celular ya funcionan; para enviar directo desde @unitru.edu.pe, falta cargar las credenciales de Google en el servidor.'}
                 </span>
@@ -2702,7 +2710,13 @@ export const SecretariaLogisticsPage: React.FC = () => {
                   className="px-3.5 py-2 rounded-xl bg-[#082F64] hover:bg-[#0C4D96] disabled:opacity-50 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
                 >
                   <Mail className="w-3.5 h-3.5 text-amber-300" />
-                  <span>{conectandoGoogleMail ? 'Abriendo...' : 'Autorizar mi @unitru.edu.pe (1 clic)'}</span>
+                  <span>
+                    {conectandoGoogleMail
+                      ? 'Abriendo...'
+                      : emailStatus.oauthExpired
+                      ? 'Reconectar mi @unitru.edu.pe (1 clic)'
+                      : 'Autorizar mi @unitru.edu.pe (1 clic)'}
+                  </span>
                 </button>
               )}
             </div>
@@ -5065,11 +5079,15 @@ export const SecretariaLogisticsPage: React.FC = () => {
                 <div className="font-bold text-[#082F64]">
                   {emailStatus.oauthConnected
                     ? `✓ Autorizado directo con ${emailStatus.oauthEmail || emailStatus.senderEmail}`
+                    : emailStatus.oauthExpired
+                    ? `⚠ Permiso caducado para ${emailStatus.oauthEmail || emailStatus.senderEmail}`
                     : 'Autorización directa sin contraseñas'}
                 </div>
                 <p className="text-[11px] text-slate-600 leading-relaxed">
                   {emailStatus.oauthConnected
                     ? 'Tus correos salen directamente desde tu cuenta institucional sin abrir Gmail.'
+                    : emailStatus.oauthExpired
+                    ? 'El permiso anterior de Google caducó. Pulsa el botón para renovarlo en 1 clic y seguir enviando directo.'
                     : 'Pulsa el botón para dar permiso una única vez con tu cuenta @unitru.edu.pe. Después todo saldrá directo desde aquí.'}
                 </p>
                 {emailStatus.oauthConnected ? (
@@ -5092,7 +5110,13 @@ export const SecretariaLogisticsPage: React.FC = () => {
                     className="w-full py-2.5 rounded-xl bg-[#082F64] hover:bg-[#0C4D96] disabled:opacity-50 text-white font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Mail className="w-4 h-4 text-amber-300" />
-                    <span>{conectandoGoogleMail ? 'Abriendo Google...' : 'Autorizar mi @unitru.edu.pe (1 clic)'}</span>
+                    <span>
+                      {conectandoGoogleMail
+                        ? 'Abriendo Google...'
+                        : emailStatus.oauthExpired
+                        ? 'Reconectar mi @unitru.edu.pe (1 clic)'
+                        : 'Autorizar mi @unitru.edu.pe (1 clic)'}
+                    </span>
                   </button>
                 )}
               </div>

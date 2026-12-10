@@ -38,6 +38,8 @@ export interface EmailConfigStatus {
   mode?: 'google-oauth' | 'cloud-https' | 'smtp' | 'unitru-prelinked';
   oauthConfigured?: boolean;
   oauthConnected?: boolean;
+  oauthExpired?: boolean;
+  oauthError?: string;
   oauthEmail?: string;
   senderEmail: string;
   senderName: string;

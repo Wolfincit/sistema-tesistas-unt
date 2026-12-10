@@ -466,6 +466,7 @@ const MAIL_ONLY_SCOPES = [
 ].join(' ');
 
 let lastOAuthTursoHydrateAt = 0;
+let oauthHealthCache = { checkedAt: 0, expired: false, error: '', refreshTokenSeen: '' };
 
 export async function hydrateOAuthFromTurso(force = false) {
   if (!isTursoConfigured()) return false;
@@ -476,6 +477,10 @@ export async function hydrateOAuthFromTurso(force = false) {
   try {
     const saved = await tursoGetJson('google_oauth_config');
     if (saved && typeof saved === 'object' && saved.refreshToken) {
+      if (configCache?.refreshToken && configCache.refreshToken !== saved.refreshToken) {
+        accessTokenCache = { token: null, expiresAt: 0 };
+        oauthHealthCache = { checkedAt: 0, expired: false, error: '', refreshTokenSeen: '' };
+      }
       saveConfig(
         {
           refreshToken: saved.refreshToken,
@@ -495,12 +500,97 @@ export async function hydrateOAuthFromTurso(force = false) {
 
 export function getGoogleOAuthMailStatus() {
   const cfg = loadConfig();
+  const hasTokens = Boolean(cfg.clientId && cfg.clientSecret && cfg.refreshToken);
+  const knownExpired =
+    hasTokens &&
+    oauthHealthCache.expired &&
+    oauthHealthCache.refreshTokenSeen === cfg.refreshToken;
   return {
     configured: Boolean(cfg.clientId && cfg.clientSecret),
-    connected: Boolean(cfg.clientId && cfg.clientSecret && cfg.refreshToken),
+    connected: hasTokens && !knownExpired,
+    expired: knownExpired,
+    error: knownExpired ? oauthHealthCache.error : '',
     email: cfg.accountEmail || '',
     name: cfg.accountName || ''
   };
+}
+
+export async function verifyGoogleOAuthMailStatus() {
+  await hydrateOAuthFromTurso(false);
+  const cfg = loadConfig();
+  const configured = Boolean(cfg.clientId && cfg.clientSecret);
+  if (!configured || !cfg.refreshToken) {
+    return {
+      configured,
+      connected: false,
+      expired: false,
+      error: '',
+      email: cfg.accountEmail || '',
+      name: cfg.accountName || ''
+    };
+  }
+
+  // Si ya se verificó hace menos de 20s que este mismo refreshToken caducó, evitar llamadas repetidas
+  if (
+    oauthHealthCache.expired &&
+    oauthHealthCache.refreshTokenSeen === cfg.refreshToken &&
+    Date.now() - oauthHealthCache.checkedAt < 20000
+  ) {
+    return {
+      configured: true,
+      connected: false,
+      expired: true,
+      error: oauthHealthCache.error,
+      email: cfg.accountEmail || '',
+      name: cfg.accountName || ''
+    };
+  }
+
+  try {
+    await getValidAccessToken();
+    oauthHealthCache = {
+      checkedAt: Date.now(),
+      expired: false,
+      error: '',
+      refreshTokenSeen: cfg.refreshToken
+    };
+    return {
+      configured: true,
+      connected: true,
+      expired: false,
+      error: '',
+      email: cfg.accountEmail || '',
+      name: cfg.accountName || ''
+    };
+  } catch (err) {
+    const msg = String(err?.message || err || '');
+    const isAuthExpired = /expired|revoked|invalid_grant|invalid_client|unauthorized_client/i.test(msg);
+    if (isAuthExpired) {
+      oauthHealthCache = {
+        checkedAt: Date.now(),
+        expired: true,
+        error: msg,
+        refreshTokenSeen: cfg.refreshToken
+      };
+      return {
+        configured: true,
+        connected: false,
+        expired: true,
+        error: msg,
+        email: cfg.accountEmail || '',
+        name: cfg.accountName || ''
+      };
+    }
+    // Fallo de red transitorio: mantener estado conectado para reintentar al enviar
+    return {
+      configured: true,
+      connected: true,
+      expired: false,
+      error: '',
+      email: cfg.accountEmail || '',
+      name: cfg.accountName || ''
+    };
+  }
 }
 
 export function buildMailOAuthUrl(origin) {
@@ -595,6 +685,12 @@ export async function handleOAuthCallback({ code, state, origin }) {
     token: tokenData.access_token,
     expiresAt: Date.now() + Math.max(60, (tokenData.expires_in || 3500) - 120) * 1000
   };
+  oauthHealthCache = {
+    checkedAt: Date.now(),
+    expired: false,
+    error: '',
+    refreshTokenSeen: refreshToken
+  };
 
   // Obtener nombre y correo de la cuenta conectada
   let accountEmail = cfg.accountEmail;
@@ -635,9 +731,26 @@ export async function handleOAuthCallback({ code, state, origin }) {
 export async function sendGoogleOAuthMail({ rawMimeBase64Url }) {
   await hydrateOAuthFromTurso(false);
   if (!isDriveConnected()) {
-    return { sent: false, reason: 'OAuth @unitru no conectado' };
+    return { sent: false, notConnected: true, reason: 'OAuth @unitru.edu.pe no conectado' };
   }
-  const token = await getValidAccessToken();
+  let token;
+  try {
+    token = await getValidAccessToken();
+  } catch (err) {
+    const msg = String(err?.message || err || 'Error renovando token de Google');
+    const expired = /expired|revoked|invalid_grant|invalid_client|unauthorized_client/i.test(msg);
+    if (expired) {
+      const cfg = loadConfig();
+      oauthHealthCache = {
+        checkedAt: Date.now(),
+        expired: true,
+        error: msg,
+        refreshTokenSeen: cfg.refreshToken || ''
+      };
+    }
+    return { sent: false, expired, reason: msg };
+  }
+
   const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
     method: 'POST',
     headers: {
@@ -648,7 +761,14 @@ export async function sendGoogleOAuthMail({ rawMimeBase64Url }) {
   });
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
-    return { sent: false, reason: `HTTP ${res.status}: ${errText.slice(0, 120)}` };
+    if (res.status === 401) {
+      accessTokenCache = { token: null, expiresAt: 0 };
+    }
+    return {
+      sent: false,
+      expired: res.status === 401,
+      reason: `HTTP ${res.status}: ${errText.slice(0, 160)}`
+    };
   }
   const json = await res.json().catch(() => ({}));
   return { sent: true, id: json.id || '' };
@@ -656,6 +776,7 @@ export async function sendGoogleOAuthMail({ rawMimeBase64Url }) {
 
 export async function disconnectDrive() {
   accessTokenCache = { token: null, expiresAt: 0 };
+  oauthHealthCache = { checkedAt: 0, expired: false, error: '', refreshTokenSeen: '' };
   saveConfig({
     refreshToken: '',
     accountEmail: '',

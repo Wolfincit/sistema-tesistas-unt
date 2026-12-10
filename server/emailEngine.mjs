@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import {
   sendGoogleOAuthMail,
   getGoogleOAuthMailStatus,
+  verifyGoogleOAuthMailStatus,
   hydrateOAuthFromTurso
 } from './googleDriveEngine.mjs';
 
@@ -80,9 +81,7 @@ function readEmailConfig() {
   }
 }
 
-export function getEmailStatus() {
-  const cfg = readEmailConfig();
-  const oauth = getGoogleOAuthMailStatus();
+function buildEmailStatusFromOAuth(cfg, oauth) {
   const hasCloudApi = Boolean(
     cfg.brevoApiKey ||
       cfg.resendApiKey ||
@@ -101,6 +100,8 @@ export function getEmailStatus() {
       : 'unitru-prelinked',
     oauthConfigured: oauth.configured,
     oauthConnected: oauth.connected,
+    oauthExpired: Boolean(oauth.expired),
+    oauthError: oauth.error || '',
     oauthEmail: oauth.email,
     senderEmail: oauth.email || cfg.senderEmail || DEFAULT_UNT_EMAIL,
     senderName:
@@ -109,9 +110,16 @@ export function getEmailStatus() {
   };
 }
 
+export function getEmailStatus() {
+  const cfg = readEmailConfig();
+  const oauth = getGoogleOAuthMailStatus();
+  return buildEmailStatusFromOAuth(cfg, oauth);
+}
+
 export async function getEmailStatusHydrated() {
-  await hydrateOAuthFromTurso(false);
-  return getEmailStatus();
+  const cfg = readEmailConfig();
+  const oauth = await verifyGoogleOAuthMailStatus();
+  return buildEmailStatusFromOAuth(cfg, oauth);
 }
 
 export function saveEmailConfig({
@@ -490,6 +498,7 @@ export async function dispatchAnnouncementEmail({
   `;
 
   // 0. VÍA GOOGLE WORKSPACE OAUTH 2.0 HTTPS (Envía desde la misma cuenta @unitru.edu.pe sin contraseña de aplicación)
+  let oauthFailure = null;
   try {
     const rawMime = buildMimeMessagePayload({
       fromEmail: effectiveSenderEmail,
@@ -516,8 +525,14 @@ export async function dispatchAnnouncementEmail({
         message: `Correo enviado directamente desde ${effectiveSenderEmail} a ${todos.join(', ')}.`
       };
     }
-  } catch {
-    // Continúa a las demás vías HTTPS
+    if (!oauthResult.notConnected) {
+      oauthFailure = oauthResult;
+    }
+  } catch (err) {
+    oauthFailure = {
+      expired: /expired|revoked|invalid_grant/i.test(String(err?.message || '')),
+      reason: String(err?.message || 'Error inesperado en Google OAuth')
+    };
   }
 
   // 1. VÍA CLOUD HTTPS (Puerto 443): Brevo API v3 (preconfigurado en el servidor sin pedir claves a la secretaria)
@@ -672,7 +687,25 @@ export async function dispatchAnnouncementEmail({
     };
   }
 
+  if (oauthFailure?.expired) {
+    throw new Error(
+      `El permiso de Google para ${effectiveSenderEmail} caducó o fue revocado. Pulsa "Reconectar mi @unitru.edu.pe (1 clic)" arriba o desde la tuerca ⚙️ para renovarlo.`
+    );
+  }
+
+  if (oauthFailure?.reason) {
+    throw new Error(
+      `Google Gmail no pudo enviar desde ${effectiveSenderEmail} (${oauthFailure.reason}). Reconecta la cuenta @unitru.edu.pe desde la tuerca ⚙️.`
+    );
+  }
+
+  if (oauthStatus.configured) {
+    throw new Error(
+      'Falta autorizar el correo institucional @unitru.edu.pe. Pulsa "Autorizar mi @unitru.edu.pe (1 clic)" arriba o desde la tuerca ⚙️.'
+    );
+  }
+
   throw new Error(
-    'Falta la llave de transporte de correo en el servidor (Render bloquea SMTP 465 por defecto). Agregue UNT_BREVO_API_KEY, UNT_RESEND_API_KEY o UNT_GAS_WEBHOOK_URL en las variables de entorno del servidor.'
+    'Falta configurar el transporte de correo en el servidor (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET o llave de respaldo UNT_BREVO_API_KEY).'
   );
 }
