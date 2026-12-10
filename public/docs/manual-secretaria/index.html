@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual Dinámico — Sistema de Tesistas Ing. Industrial UNT</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #F4F7FB;
+      --foreground: #0F172A;
+      --card: #FFFFFF;
+      --border: #DBE4EF;
+      --primary: #082F64;
+      --primary-foreground: #FFFFFF;
+      --muted-foreground: #475569;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; color: #0f172a !important; }
+      section { break-inside: avoid; page-break-inside: avoid; margin-bottom: 18px; }
+    }
+    .step-card { transition: transform 0.16s ease, box-shadow 0.16s ease; }
+    .step-card:hover { transform: translateY(-1px); }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
+  <div class="max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5">
+
+    <!-- CABECERA -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-6 shadow-xs">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-blue-500/10 text-[var(--primary)] text-xs font-bold border border-blue-500/20">
+            <span>Escuela Profesional de Ingeniería Industrial · UNT</span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-black tracking-tight">
+            Manual Dinámico del Sistema de Tesistas
+          </h1>
+          <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">
+            Guía visual paso a paso con capturas reales, cuadros rojos numerados y flujo completo de envío (Correos, WhatsApp y Facebook).
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 no-print shrink-0">
+          <a
+            href="https://sistema-tesistas-unt.vercel.app"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="px-3.5 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold hover:opacity-90 transition-opacity"
+          >
+            Abrir Sistema en Vivo ↗
+          </a>
+          <button
+            type="button"
+            onclick="window.print()"
+            class="px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-bold hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+          >
+            🖨️ Imprimir / Guardar PDF
+          </button>
+        </div>
+      </div>
+
+      <!-- BUSCADOR Y FILTROS POR CATEGORÍA -->
+      <div class="mt-4 pt-4 border-t border-[var(--border)] flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between no-print">
+        <div class="relative flex-1 max-w-md">
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="Buscar paso o función (ej. facebook, correo, jurado, pdf, clave, celular)..."
+            class="w-full px-3.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          />
+        </div>
+        <div id="filterPills" class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1 sm:pb-0 text-xs">
+          <button data-cat="todos" class="cat-btn px-3 py-1.5 rounded-lg font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Todos (12)</button>
+          <button data-cat="config" class="cat-btn px-3 py-1.5 rounded-lg font-bold border border-[var(--border)] cursor-pointer">Configuración Inicial</button>
+          <button data-cat="operacion" class="cat-btn px-3 py-1.5 rounded-lg font-bold border border-[var(--border)] cursor-pointer">Uso Diario (Jueves)</button>
+          <button data-cat="envios" class="cat-btn px-3 py-1.5 rounded-lg font-bold border border-[var(--border)] cursor-pointer">Correos, WhatsApp y Facebook</button>
+          <button data-cat="alumnos" class="cat-btn px-3 py-1.5 rounded-lg font-bold border border-[var(--border)] cursor-pointer">Vista Alumnos y Guías</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- MAPA RÁPIDO DEL FLUJO SEMANAL + CHECKLIST INTERACTIVO -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-8 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-black uppercase tracking-wider text-[var(--primary)]">
+            Flujo Semanal de Secretaría (Clic en un paso para saltar a la captura)
+          </h2>
+        </div>
+        <div id="flowButtons" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"></div>
+      </div>
+
+      <div class="lg:col-span-4 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-2.5 no-print">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-black">Checklist de la Semana</h2>
+          <span id="checkProgress" class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600">0 / 6</span>
+        </div>
+        <div id="checklistBox" class="space-y-1.5 text-xs"></div>
+        <button id="resetChecklist" type="button" class="text-[11px] underline text-[var(--muted-foreground)] cursor-pointer">
+          Reiniciar checklist
+        </button>
+      </div>
+    </div>
+
+    <!-- TARJETAS PASO A PASO CON CAPTURAS Y CUADROS ROJOS -->
+    <main id="manualContainer" class="space-y-5"></main>
+
+    <!-- REGLAS AUTOMÁTICAS Y SOLUCIÓN DE PROBLEMAS -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-3">
+      <h2 class="text-base font-black">Reglas Automáticas del Sistema (Lo que el sistema hace por ti)</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+        <div class="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-1">
+          <div class="font-extrabold text-[var(--primary)]">Formato Oficial Automático</div>
+          <p class="text-[var(--muted-foreground)]">
+            <strong>Tesista(s)</strong> y <strong>Título de Tesis</strong> siempre se guardan y estampan en <strong>MAYÚSCULAS</strong>. <strong>Jurados, Asesor y Director</strong> siempre en <strong>Mayúsculas y Minúsculas</strong>.
+          </p>
+        </div>
+        <div class="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-1">
+          <div class="font-extrabold text-[var(--primary)]">Correos de los 26 Ingenieros</div>
+          <p class="text-[var(--muted-foreground)]">
+            Al elegir Jurado 1, 2, 3 y Asesor, sus correos <code>@unitru.edu.pe</code> se marcan solos al abrir <strong>2. Flyer y Correos</strong> (incluyendo separación exacta entre Dr. Luis Alberto y Dr. Miguel Armando Benites Gutiérrez).
+          </p>
+        </div>
+        <div class="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-1">
+          <div class="font-extrabold text-[var(--primary)]">Protección Anti-Cierre y Borrador</div>
+          <p class="text-[var(--muted-foreground)]">
+            Si recargas la página o haces clic fuera mientras digitas un Nuevo Tesista, tu avance no se pierde: aparece el botón <strong>Continuar borrador</strong> y puedes usar <strong>Deshacer (Ctrl+Z)</strong>.
+          </p>
+        </div>
+        <div class="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-1">
+          <div class="font-extrabold text-[var(--primary)]">Sincronización Automática y Anti-Duplicados</div>
+          <p class="text-[var(--muted-foreground)]">
+            Si editas un tesista (título, modalidad, asesor o jurados), su reserva en <strong>1. Agenda Jueves</strong> y su flyer en <strong>2. Flyer y Correos</strong> se actualizan automáticamente sin crear duplicados.
+          </p>
+        </div>
+        <div class="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-1">
+          <div class="font-extrabold text-[var(--primary)]">Reloj Interactivo y Lista Desplegable</div>
+          <p class="text-[var(--muted-foreground)]">
+            En <strong>1. Agenda Jueves</strong> eliges hora y minutos con el <strong>reloj analógico interactivo</strong> (sin teclear), y en <strong>Preparar Jueves en 1 Clic</strong> cuentas con una lista desplegable ordenada para todas las sustentaciones.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- EQUIPO DE SOPORTE TÉCNICO Y MEJORAS -->
+    <section id="soporte-tecnico" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-black">Soporte Técnico, Reporte de Errores y Nuevas Funcionalidades</h2>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+            Si presentas algún inconveniente técnico, error del sistema o deseas solicitar una mejora, comunícate con el equipo responsable en el siguiente orden de atención:
+          </p>
+        </div>
+        <span class="px-2.5 py-1 rounded-full bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-black">
+          Atención directa por WhatsApp
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+        <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--background)] flex flex-col justify-between gap-3">
+          <div class="space-y-1">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-600/15 text-slate-700 dark:text-slate-300 text-[10px] font-black uppercase">
+              Administrador 1
+            </span>
+            <div class="text-sm font-black pt-1">Carlos Daniel Chávez Asunción</div>
+            <div class="text-[var(--muted-foreground)] font-semibold">+51 916 205 353</div>
+          </div>
+          <a
+            href="https://wa.me/51916205353?text=Hola%20Carlos%2C%20te%20escribo%20por%20soporte%20del%20Sistema%20de%20Tesistas%20UNT."
+            target="_blank"
+            rel="noopener noreferrer"
+            class="no-print inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs transition-colors"
+          >
+            💬 Escribir por WhatsApp
+          </a>
+        </div>
+
+        <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--background)] flex flex-col justify-between gap-3">
+          <div class="space-y-1">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-600/15 text-slate-700 dark:text-slate-300 text-[10px] font-black uppercase">
+              Administrador 2
+            </span>
+            <div class="text-sm font-black pt-1">Juan Pablo Miranda Varas</div>
+            <div class="text-[var(--muted-foreground)] font-semibold">+51 944 947 765</div>
+          </div>
+          <a
+            href="https://wa.me/51944947765?text=Hola%20Juan%20Pablo%2C%20te%20escribo%20por%20soporte%20del%20Sistema%20de%20Tesistas%20UNT."
+            target="_blank"
+            rel="noopener noreferrer"
+            class="no-print inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs transition-colors"
+          >
+            💬 Escribir por WhatsApp
+          </a>
+        </div>
+
+        <div class="p-4 rounded-xl border border-[var(--border)] bg-[var(--background)] flex flex-col justify-between gap-3">
+          <div class="space-y-1">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-600/15 text-slate-700 dark:text-slate-300 text-[10px] font-black uppercase">
+              Administrador 3
+            </span>
+            <div class="text-sm font-black pt-1">Gian Casas Asto</div>
+            <div class="text-[var(--muted-foreground)] font-semibold">+51 956 630 791</div>
+          </div>
+          <a
+            href="https://wa.me/51956630791?text=Hola%20Gian%2C%20te%20escribo%20por%20soporte%20del%20Sistema%20de%20Tesistas%20UNT."
+            target="_blank"
+            rel="noopener noreferrer"
+            class="no-print inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs transition-colors"
+          >
+            💬 Escribir por WhatsApp
+          </a>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- VISOR / LIGHTBOX AL HACER CLIC EN CUALQUIER CAPTURA -->
+  <div id="lightbox" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-xs p-3 sm:p-6 flex flex-col items-center justify-center no-print">
+    <div class="w-full max-w-6xl flex items-center justify-between text-white mb-2 gap-2">
+      <span id="lbTitle" class="text-xs sm:text-sm font-bold truncate"></span>
+      <button id="lbClose" type="button" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-bold cursor-pointer">
+        ✕ Cerrar
+      </button>
+    </div>
+    <img id="lbImg" src="" alt="Vista ampliada" class="max-h-[85vh] w-auto rounded-xl border border-white/20 shadow-2xl object-contain bg-white" />
+  </div>
+
+  <script>
+    const ART_ABS_BASE = './';
+
+    const STEPS = [
+      {
+        id: 'paso-1',
+        num: '01',
+        cat: 'alumnos',
+        shortTitle: 'Vista Pública',
+        title: 'Pantalla Inicial Pública (Lo que ven los Tesistas y Alumnos)',
+        summary: 'Cualquier estudiante puede consultar el Repositorio de Tesis UNT (158+ tesis) y los Pasos del Trámite sin iniciar sesión. Solo Secretaría ingresa con clave.',
+        img: 'manual_01_vista_publica.png',
+        boxes: [
+          { n: 1, label: 'Pestañas públicas', desc: 'Cambia entre "Repositorio de Tesis" (antecedentes y citas APA 7) y "Guías y Pasos" (trámites oficiales de Secretaría).' },
+          { n: 2, label: 'Buscador de tesis', desc: 'Los tesistas pueden buscar tesis reales de la escuela por tema, año o asesor para verificar originalidad.' },
+          { n: 3, label: 'Acceso Secretaría', desc: 'Botón exclusivo arriba a la derecha para entrar al panel administrativo con correo y contraseña.' }
+        ],
+        keywords: 'publico alumnos repositorio guias login acceso secretaria'
+      },
+      {
+        id: 'paso-2',
+        num: '02',
+        cat: 'config',
+        shortTitle: 'Login y Clave',
+        title: 'Inicio de Sesión de Secretaría y Recuperación de Contraseña',
+        summary: 'Ingresa con tu cuenta de Secretaría (@unitru.edu.pe). Si olvidas tu clave, puedes recuperarla en segundos sin llamar a soporte.',
+        img: 'manual_02_login_secretaria.png',
+        boxes: [
+          { n: 1, label: 'Correo institucional', desc: 'El sistema recuerda el último correo ingresado (por defecto secretaria.industrial@unitru.edu.pe).' },
+          { n: 2, label: '¿Olvidaste tu contraseña?', desc: 'Abre la recuperación en 2 opciones: código de 6 dígitos enviado a tu @unitru.edu.pe o tu palabra clave secreta.' },
+          { n: 3, label: 'Ingresar', desc: 'Entra al panel único de Secretaría.' }
+        ],
+        keywords: 'login contraseña olvidar recuperar codigo'
+      },
+      {
+        id: 'paso-3',
+        num: '03',
+        cat: 'operacion',
+        shortTitle: 'Portada Hoy',
+        title: 'Portada "Hoy": Tu Panel de Control Rápido',
+        summary: 'Muestra al instante cuántas sustentaciones tienes programadas y un resumen de todos los tesistas (Pendientes, Aprobados y Desaprobados).',
+        img: 'manual_03_portada_hoy.png',
+        boxes: [
+          { n: 1, label: '4 apartados principales', desc: 'Hoy (resumen), Tesistas (padrón completo), Jueves y Flyers (agenda + envíos) y Guías y FAQ.' },
+          { n: 2, label: 'Tu perfil y Cuenta y Seguridad', desc: 'Al hacer clic aquí (tu nombre + tuerca) cambias tu correo, contraseña o cuentas de asistentes; al lado está Salir.' },
+          { n: 3, label: 'Próximas Sustentaciones', desc: 'Muestra las sustentaciones activas con botón directo "Flyer y Correos" para preparar y enviar todo en segundos.' },
+          { n: 4, label: 'Resumen y Alertas', desc: 'Clic en Pendientes / Aprobados / Desaprobados filtra el padrón; "Activar alertas en esta PC" habilita avisos de escritorio.' }
+        ],
+        keywords: 'hoy portada resumen alertas perfil salir'
+      },
+      {
+        id: 'paso-4',
+        num: '04',
+        cat: 'operacion',
+        shortTitle: 'Padrón Tesistas',
+        title: 'Pestaña "Tesistas": Padrón, Celular (+51) y Resultados',
+        summary: 'Administra la lista completa de tesistas (individuales o en pareja), llama o escribe directo por WhatsApp y marca quién aprobó o desaprobó.',
+        img: 'manual_04_padron_tesistas.png',
+        boxes: [
+          { n: 1, label: 'Buscador y Filtros', desc: 'Busca por nombre, celular, correo o título; filtra por Todos, Pendiente, ✓ Aprobados o ✕ Desaprobados.' },
+          { n: 2, label: 'Nuevo Tesista / Borrador', desc: 'Abre el registro. Si dejaste un formulario a medias al recargar, este botón dice "Continuar borrador".' },
+          { n: 3, label: 'Tesista y Celular +51', desc: 'El número verde +51 abre directamente el chat de WhatsApp del alumno en 1 clic.' },
+          { n: 4, label: 'Resultado Sustentación', desc: 'Marca Pendiente, ✓ Aprobó o ✕ Desaprobó por cada alumno (incluso independiente cuando son pareja). También tienes ✏️ Editar, 🗑️ Eliminar, Flyer y Felicitación.' },
+          { n: 5, label: 'Deshacer (Ctrl+Z)', desc: 'Si borras o cambias algo por error, este botón restaura el estado anterior al instante.' }
+        ],
+        keywords: 'tesistas padron celular +51 aprobo desaprobo deshacer pareja'
+      },
+      {
+        id: 'paso-5',
+        num: '05',
+        cat: 'operacion',
+        shortTitle: 'Nuevo Tesista',
+        title: 'Registrar Nuevo Tesista (Protegido, Formato Automático y Nuevos Jurados)',
+        summary: 'Registra al tesista sin perder tu avance aunque recargues o hagas clic fuera. Celular y Correo son opcionales.',
+        img: 'manual_05_nuevo_tesista.png',
+        boxes: [
+          { n: 1, label: 'Nombre, Celular y Correo', desc: 'El Nombre siempre se convierte a MAYÚSCULAS. Celular (+51) y Correo son opcionales (puedes guardar solo con Nombre y Título).' },
+          { n: 2, label: '+ Agregar 2.º Tesista', desc: 'Activa los campos del segundo bachiller cuando la sustentación es en pareja.' },
+          { n: 3, label: 'Modalidad y Título', desc: 'Elige "Trabajo de Tesis" o "Suficiencia Profesional". El Título siempre se guarda automáticamente en MAYÚSCULAS.' },
+          { n: 4, label: 'Selectores de Jurado 1, 2, 3 y Asesor', desc: 'Listas desplegables buscables en formato Mayúsculas y Minúsculas con los 26 ingenieros UNT. Al final de la lista tienes "+ Agregar nuevo ingeniero a la lista".' }
+        ],
+        keywords: 'nuevo editar modal jurado asesor mayusculas opcional borrador'
+      },
+      {
+        id: 'paso-6',
+        num: '06',
+        cat: 'operacion',
+        shortTitle: 'Agenda Jueves',
+        title: '1. Agenda Jueves: Programar Sustentaciones (Hasta 3 por día)',
+        summary: 'Elige un jueves del calendario, asigna horario y auditorio/aula y pasa directo a generar el flyer y correos.',
+        img: 'manual_06_agenda_jueves.png',
+        boxes: [
+          { n: 1, label: 'Sub-pestañas del flujo', desc: 'Trabaja en orden: primero "1. Agenda Jueves" y luego "2. Flyer y Correos".' },
+          { n: 2, label: 'Calendario de Jueves', desc: 'Los jueves con cupos muestran un indicador (ej. 2/3 en verde; 3/3 en rojo cuando el día está lleno). Debajo ves la lista agendada.' },
+          { n: 3, label: 'Selector rápido, Reloj y Lugar', desc: 'Elige al tesista ya registrado para autorellenar todo; selecciona Modalidad, Horario con el reloj analógico interactivo (ej. 11:00 a.m.) y Lugar (Auditorio / Aula II-6 / II-4).' },
+          { n: 4, label: 'Guardar y Preparar Flyer →', desc: 'Guarda la fecha en la nube, genera al instante el flyer oficial y salta al paso 2 con los correos de los jurados ya marcados.' }
+        ],
+        keywords: 'calendario jueves agendar cupos auditorio aula horario'
+      },
+      {
+        id: 'paso-7',
+        num: '07',
+        cat: 'envios',
+        shortTitle: 'Flyer Invitación',
+        title: '2. Flyer y Correos: Flyer de Invitación, Reprogramación y Suficiencia',
+        summary: 'Arma automáticamente la imagen oficial en HD lista para descargar, adjuntar al correo o publicar directo en Facebook sin texto.',
+        img: 'manual_07_flyer_invitacion.png',
+        boxes: [
+          { n: 1, label: 'Lista desplegable "Preparar Jueves" + Tuerca ⚙️', desc: 'Elige cualquier tesista programado desde el menú desplegable ordenado por fecha para recargar su flyer y destinatarios. La tuerca ⚙️ abre Correo, WhatsApp y Facebook.' },
+          { n: 2, label: 'Modos y Ajustes rápidos', desc: 'Cambia entre "Invitación Normal", "Reprogramación", "Agradecimiento (Facebook)", "Auditorio / Aula II-6" y "Editar Director / Fecha".' },
+          { n: 3, label: 'Vista previa oficial HD', desc: 'El banner azul cambia automáticamente a SUFICIENCIA PROFESIONAL si corresponde. Título y Bachiller en MAYÚSCULAS; Jurados y Asesor en Mayúsculas y Minúsculas.' },
+          { n: 4, label: 'Descargar o Publicar en Facebook', desc: 'Descarga la imagen PNG o súbela directo a la Página de Facebook de la Escuela (solo imagen, sin texto).' }
+        ],
+        keywords: 'flyer invitacion reprogramacion suficiencia director facebook descargar'
+      },
+      {
+        id: 'paso-8',
+        num: '08',
+        cat: 'envios',
+        shortTitle: 'Flyer Agradecimiento',
+        title: 'Flyer de Agradecimiento (Exclusivo para Facebook tras Aprobar)',
+        summary: 'Cuando el tesista aprueba su sustentación, sube la foto tomada al jurado y bachiller y encuádrala moviéndola directo dentro del círculo.',
+        img: 'manual_08_flyer_agradecimiento.png',
+        boxes: [
+          { n: 1, label: 'Modo Agradecimiento (Facebook)', desc: 'Activa esta plantilla de felicitación (en este modo el envío por correo se oculta porque es solo para Facebook).' },
+          { n: 2, label: 'Subir foto + Género + Modalidad (1 o 2 birretes)', desc: 'Pulsa la flecha (o arrastra/pega con Ctrl+V). Elige Ella / Él y Tesis / Suficiencia Prof. Si son 2 tesistas, el sistema coloca automáticamente 2 birretes.' },
+          { n: 3, label: 'Encuadre interactivo en vivo', desc: 'Arrastra la foto con el mouse directamente sobre el círculo azul para centrar bien a las personas sin que nadie quede cortado.' },
+          { n: 4, label: 'Zoom y Restablecer', desc: 'Acerca/aleja con la barra (o rueda del mouse) y restablece el encuadre en 1 clic antes de pulsar Publicar en Facebook.' }
+        ],
+        keywords: 'agradecimiento felicitacion foto circular encuadre ctrl+v facebook'
+      },
+      {
+        id: 'paso-9',
+        num: '09',
+        cat: 'envios',
+        shortTitle: 'Correos y WhatsApp',
+        title: 'Envío de Correos Oficiales (Jurados / Tesistas), PDF Fijo y WhatsApp',
+        summary: 'Plantillas oficiales pre-redactadas que se adaptan automáticamente al nombre del tesista, jurados, fecha, lugar y modalidad.',
+        img: 'manual_09_correos_whatsapp.png',
+        boxes: [
+          { n: 1, label: 'WhatsApp Docentes', desc: 'Copia o abre directo en WhatsApp Web / Aplicación el comunicado oficial listo para pegar en el grupo de docentes.' },
+          { n: 2, label: 'Plantilla Jurados vs Tesista(s)', desc: 'Pulsa "Correo a Jurados" (marca solos a los jurados/asesor y desmarca tesistas) o "Correo a Tesista(s)" (marca al alumno/pareja con recomendaciones de terno, empastados y 1h antes).' },
+          { n: 3, label: 'Adjuntos y PDF Fijo de Colación', desc: 'Arriba en el clip 📎 adjuntas archivos extra (máx. 6); abajo con el check [✓] adjuntas el PDF oficial "Procedimiento de Colación Ordinaria – Título" cuando le escribas al tesista.' },
+          { n: 4, label: 'Enviar Ahora', desc: 'Envía el correo directamente desde la cuenta @unitru.edu.pe vinculada, incrustando el flyer y los adjuntos elegidos.' },
+          { n: 5, label: 'Lista de Correos del Jurado (26)', desc: 'Sincronizada automáticamente. Permite editar cualquier correo o nombre con el lápiz ✏️ o añadir un ingeniero rápido con "+".' }
+        ],
+        keywords: 'correo gmail enviar jurados tesistas whatsapp colacion pdf adjuntar clip'
+      },
+      {
+        id: 'paso-10',
+        num: '10',
+        cat: 'config',
+        shortTitle: 'Configurar APIs ⚙️',
+        title: 'Configuración Inicial (1 Sola Vez): Correo Google, WhatsApp y Facebook',
+        summary: 'Se abre desde la tuerca ⚙️ en la barra azul de "Preparar Jueves en 1 Clic". Una vez conectado, queda guardado permanentemente en la nube.',
+        img: 'manual_10_config_correo_fb.png',
+        boxes: [
+          { n: 1, label: 'Autorizar mi @unitru.edu.pe (1 clic)', desc: 'Conecta el Gmail institucional de Secretaría (ej. industrial@unitru.edu.pe o cchau@unitru.edu.pe) sin guardar contraseñas.' },
+          { n: 2, label: 'WhatsApp de Atención al Tesista', desc: 'Opcional: coloca el número donde los alumnos escriben en el Asistente de Dudas.' },
+          { n: 3, label: 'Conectar Página de Facebook (1 clic)', desc: 'Vincula la página oficial de la Escuela de Ingeniería Industrial UNT en 1 clic (token permanente) para publicar flyers directo.' }
+        ],
+        keywords: 'configuracion api google oauth gmail facebook page token whatsapp'
+      },
+      {
+        id: 'paso-11',
+        num: '11',
+        cat: 'config',
+        shortTitle: 'Cuenta y Seguridad',
+        title: 'Cuenta y Seguridad de Secretaría (Contraseña, Recuperación y Equipo)',
+        summary: 'Se abre haciendo clic en tu nombre arriba a la derecha. Permite cambiar tu correo de inicio de sesión, actualizar tu clave y crear cuentas para asistentes.',
+        img: 'manual_11_cuenta_seguridad.png',
+        boxes: [
+          { n: 1, label: '3 Pestañas de cuenta', desc: '"Mi Correo y Perfil" (nombre y correo de acceso), "Clave y Recuperación" y "Equipo" (cuentas adicionales).' },
+          { n: 2, label: 'Cambiar contraseña de acceso', desc: 'Actualiza la clave inicial (UNT2026*) por una clave personal segura.' },
+          { n: 3, label: 'Respaldo de recuperación', desc: 'Configura tu pregunta/palabra secreta para restablecer la clave desde el login incluso sin abrir tu correo.' }
+        ],
+        keywords: 'cuenta seguridad contraseña recuperacion equipo asistente'
+      },
+      {
+        id: 'paso-12',
+        num: '12',
+        cat: 'alumnos',
+        shortTitle: 'Guías y FAQ',
+        title: 'Editor en Vivo de "Guías y FAQ" (Pasos del Trámite y Preguntas Frecuentes)',
+        summary: 'Todo cambio que realices aquí se refleja inmediatamente en la vista pública que consultan los alumnos antes de escribir a Secretaría.',
+        img: 'manual_12_guias_faq.png',
+        boxes: [
+          { n: 1, label: 'Pasos del Trámite / FAQ', desc: 'Alterna entre editar los 5 pasos del trámite de titulación o las Preguntas Frecuentes oficiales.' },
+          { n: 2, label: '+ Agregar Paso / Editar', desc: 'Crea nuevos pasos o edita los existentes (puedes cambiar montos, correos de Mesa de Partes, enlaces a Drive y archivos).' },
+          { n: 3, label: 'Tarjetas editables en tiempo real', desc: 'Cada tarjeta tiene botón de lápiz ✏️ para editar y tacho 🗑️ para eliminar al instante.' }
+        ],
+        keywords: 'guias pasos faq preguntas frecuentes alumnos tramite editar'
+      }
+    ];
+
+    const CHECKLIST_ITEMS = [
+      '1. Registrar al tesista (Nombre y Título en MAYÚSCULAS; Jurados/Asesor en Mayús./Minús.)',
+      '2. Programar fecha en "1. Agenda Jueves" (máx. 3 sustentaciones por jueves)',
+      '3. Pulsar "Guardar y Preparar Flyer" y revisar Invitación (o Suficiencia Profesional)',
+      '4. Enviar "Correo a Jurados" + copiar "WhatsApp Docentes" al grupo',
+      '5. Cambiar a "Correo a Tesista(s)", adjuntar PDF Colación si aplica, y enviar',
+      '6. Tras sustentar: marcar ✓ Aprobó en Tesistas y publicar Flyer de Agradecimiento en Facebook'
+    ];
+
+    let activeCat = 'todos';
+    let searchTerm = '';
+    const checkKey = 'unt_manual_checklist_v1';
+    let checkedSet = new Set(JSON.parse(localStorage.getItem(checkKey) || '[]'));
+
+    function renderChecklist() {
+      const box = document.getElementById('checklistBox');
+      const prog = document.getElementById('checkProgress');
+      box.innerHTML = CHECKLIST_ITEMS.map((txt, idx) => {
+        const on = checkedSet.has(idx);
+        return `
+          <label class="flex items-start gap-2 p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer select-none">
+            <input type="checkbox" data-chk="${idx}" ${on ? 'checked' : ''} class="mt-0.5 accent-emerald-600 cursor-pointer shrink-0" />
+            <span class="${on ? 'line-through opacity-60' : ''}">${txt}</span>
+          </label>
+        `;
+      }).join('');
+      prog.textContent = `${checkedSet.size} / ${CHECKLIST_ITEMS.length}`;
+      box.querySelectorAll('input[data-chk]').forEach((el) => {
+        el.addEventListener('change', (e) => {
+          const i = Number(e.target.dataset.chk);
+          if (e.target.checked) checkedSet.add(i);
+          else checkedSet.delete(i);
+          localStorage.setItem(checkKey, JSON.stringify(Array.from(checkedSet)));
+          renderChecklist();
+        });
+      });
+    }
+
+    function renderFlowButtons() {
+      const container = document.getElementById('flowButtons');
+      const flowIds = ['paso-1', 'paso-3', 'paso-4', 'paso-5', 'paso-6', 'paso-7', 'paso-8', 'paso-9'];
+      container.innerHTML = flowIds.map((id) => {
+        const s = STEPS.find((x) => x.id === id);
+        return `
+          <a href="#${s.id}" onclick="document.querySelector('[data-cat=todos]').click()" class="p-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] transition-colors flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-red-600 text-white font-black text-[11px] flex items-center justify-center shrink-0">${s.num}</span>
+            <span class="font-bold truncate">${s.shortTitle}</span>
+          </a>
+        `;
+      }).join('');
+    }
+
+    function renderSteps() {
+      const container = document.getElementById('manualContainer');
+      const q = searchTerm.trim().toLowerCase();
+      const filtered = STEPS.filter((s) => {
+        if (activeCat !== 'todos' && s.cat !== activeCat) return false;
+        if (!q) return true;
+        const text = `${s.title} ${s.summary} ${s.keywords} ${s.boxes.map((b) => `${b.label} ${b.desc}`).join(' ')}`.toLowerCase();
+        return text.includes(q);
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-8 text-center text-sm text-[var(--muted-foreground)]">
+            No se encontraron pasos para "<strong>${q}</strong>". Prueba con otra palabra o selecciona "Todos (12)".
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map((s) => `
+        <section id="${s.id}" class="step-card bg-[var(--card)] border border-[var(--border)] rounded-2xl overflow-hidden shadow-xs">
+          <div class="px-4 sm:px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-8 h-8 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] font-black text-xs flex items-center justify-center shrink-0">
+                ${s.num}
+              </span>
+              <div class="min-w-0">
+                <h3 class="text-sm sm:text-base font-black leading-snug">${s.title}</h3>
+                <p class="text-xs text-[var(--muted-foreground)] mt-0.5">${s.summary}</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <div class="lg:col-span-8">
+              <div class="relative rounded-xl overflow-hidden border border-[var(--border)] bg-white group cursor-zoom-in" onclick="openLightbox('${s.img}', '${s.num}. ${s.title.replace(/'/g, '')}')">
+                <img
+                  src="./${s.img}"
+                  data-abs="${ART_ABS_BASE}${s.img}"
+                  onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src=this.dataset.abs;}"
+                  alt="${s.title}"
+                  class="w-full h-auto block"
+                />
+                <span class="no-print absolute bottom-2 right-2 px-2.5 py-1 rounded-lg bg-black/75 text-white text-[11px] font-bold opacity-85 group-hover:opacity-100">
+                  🔍 Ampliar captura
+                </span>
+              </div>
+            </div>
+
+            <div class="lg:col-span-4 space-y-2.5">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-red-600 flex items-center gap-1.5">
+                <span class="inline-block w-2.5 h-2.5 rounded-full bg-red-600"></span>
+                <span>Guía de los cuadros rojos</span>
+              </div>
+              <div class="space-y-2">
+                ${s.boxes.map((b) => `
+                  <div class="p-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] flex items-start gap-2.5 text-xs">
+                    <span class="w-6 h-6 rounded-full bg-red-600 text-white font-black text-xs flex items-center justify-center shrink-0 mt-0.5">${b.n}</span>
+                    <div class="min-w-0">
+                      <div class="font-extrabold">${b.label}</div>
+                      <p class="text-[var(--muted-foreground)] leading-relaxed mt-0.5">${b.desc}</p>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </section>
+      `).join('');
+    }
+
+    function openLightbox(imgName, title) {
+      const lb = document.getElementById('lightbox');
+      const lbImg = document.getElementById('lbImg');
+      document.getElementById('lbTitle').textContent = title;
+      lbImg.dataset.fb = '';
+      lbImg.src = './' + imgName;
+      lbImg.onerror = () => {
+        if (!lbImg.dataset.fb) {
+          lbImg.dataset.fb = '1';
+          lbImg.src = ART_ABS_BASE + imgName;
+        }
+      };
+      lb.classList.remove('hidden');
+    }
+
+    document.getElementById('lbClose').addEventListener('click', () => {
+      document.getElementById('lightbox').classList.add('hidden');
+    });
+    document.getElementById('lightbox').addEventListener('click', (e) => {
+      if (e.target.id === 'lightbox') document.getElementById('lightbox').classList.add('hidden');
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') document.getElementById('lightbox').classList.add('hidden');
+    });
+
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      searchTerm = e.target.value;
+      renderSteps();
+    });
+
+    document.querySelectorAll('.cat-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeCat = btn.dataset.cat;
+        document.querySelectorAll('.cat-btn').forEach((b) => {
+          b.className = b === btn
+            ? 'cat-btn px-3 py-1.5 rounded-lg font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer'
+            : 'cat-btn px-3 py-1.5 rounded-lg font-bold border border-[var(--border)] cursor-pointer';
+        });
+        renderSteps();
+      });
+    });
+
+    document.getElementById('resetChecklist').addEventListener('click', () => {
+      checkedSet = new Set();
+      localStorage.removeItem(checkKey);
+      renderChecklist();
+    });
+
+    renderChecklist();
+    renderFlowButtons();
+    renderSteps();
+  </script>
+</body>
+</html>

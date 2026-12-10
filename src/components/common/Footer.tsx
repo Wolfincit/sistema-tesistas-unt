@@ -4,6 +4,7 @@ import {
   MapPin,
   GraduationCap,
   ExternalLink,
+  BookOpen,
   Sparkles,
   X,
   Cpu,
@@ -117,6 +118,19 @@ export const Footer: React.FC = () => {
                   <ExternalLink className="w-3 h-3" />
                 </a>
               </div>
+
+              <span className="text-slate-300 hidden sm:inline">·</span>
+
+              <a
+                href="/docs/manual-secretaria/index.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-medium text-[#1765B5] hover:text-[#082F64] hover:underline transition-colors"
+              >
+                <BookOpen className="w-3 h-3" />
+                <span>Manual de uso</span>
+                <ExternalLink className="w-2.5 h-2.5" />
+              </a>
 
               <button
                 type="button"
