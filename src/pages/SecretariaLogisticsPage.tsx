@@ -3683,11 +3683,31 @@ export const SecretariaLogisticsPage: React.FC = () => {
                         key={msg.id}
                         className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs"
                       >
-                        <div className="flex items-center justify-between font-bold text-unt-blue">
-                          <span>{msg.asunto}</span>
-                          <span className="text-[10px] font-mono text-slate-400">
-                            {msg.fechaHora}
-                          </span>
+                        <div className="flex items-center justify-between gap-2 font-bold text-unt-blue">
+                          <span className="truncate">{msg.asunto}</span>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-[10px] font-mono text-slate-400">
+                              {msg.fechaHora}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                registrarPuntoRetroceso({
+                                  label: `Quitar envío "${msg.asunto}"`,
+                                  historialChat: [...historialChat]
+                                });
+                                const actualizado = historialChat.filter((h) => h.id !== msg.id);
+                                setHistorialChat(actualizado);
+                                await logisticaSecretariaService.saveHistorialDespachos(actualizado);
+                                agregarToast('info', 'Registro eliminado', 'Puedes recuperarlo con Deshacer (Ctrl+Z).');
+                              }}
+                              title="Eliminar este registro del historial"
+                              aria-label="Eliminar este registro del historial"
+                              className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
                         <p className="text-slate-700 whitespace-pre-line">{msg.mensaje}</p>
                         {msg.flyerDataUrl && (
