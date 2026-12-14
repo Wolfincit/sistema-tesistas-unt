@@ -798,6 +798,20 @@ export const SecretariaLogisticsPage: React.FC = () => {
       return;
     }
 
+    // Aviso suave solo al crear un nuevo tesista si ya existe exactamente el mismo nombre completo (sin tildes)
+    if (!editandoSeg) {
+      const claveNueva = normalizarClaveNombre(formNombre);
+      const duplicado = seguimientos.find(
+        (s) => normalizarClaveNombre(s.tesistaNombre) === claveNueva
+      );
+      if (duplicado) {
+        const confirmar = window.confirm(
+          `Ya existe un tesista registrado con el nombre completo "${duplicado.tesistaNombre}".\n\n¿Deseas registrarlo de todas formas (por ejemplo, si es otra tesis o un homónimo)?`
+        );
+        if (!confirmar) return;
+      }
+    }
+
     const tel1 = normalizarCelularPeru(formTelefono);
     const tel2 = formEnPareja ? normalizarCelularPeru(formTelefono2) : '';
 
@@ -1024,13 +1038,17 @@ export const SecretariaLogisticsPage: React.FC = () => {
   >([]);
   const adjuntoInputRef = useRef<HTMLInputElement | null>(null);
 
+  const MAX_ADJUNTOS_BYTES = 3 * 1024 * 1024; // 3.0 MB máx. para asegurar envío rápido en servidor
+  const PESO_COLACION_FIJO_BYTES = 550 * 1024; // ~537 KB
+
   const handleAdjuntarDocumentos = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
     if (files.length === 0) return;
 
-    const MAX_TOTAL_BYTES = 10 * 1024 * 1024;
-    let totalActual = adjuntosCorreo.reduce((acc, a) => acc + a.sizeBytes, 0);
+    let totalActual =
+      adjuntosCorreo.reduce((acc, a) => acc + a.sizeBytes, 0) +
+      (adjuntarColacionFijo ? PESO_COLACION_FIJO_BYTES : 0);
     const nuevos: { id: string; fileName: string; mimeType: string; sizeBytes: number; base64Data: string }[] = [];
 
     for (const file of files) {
@@ -1038,8 +1056,12 @@ export const SecretariaLogisticsPage: React.FC = () => {
         agregarToast('warning', 'Máximo 6 archivos', 'Puedes adjuntar hasta 6 documentos por correo.');
         break;
       }
-      if (totalActual + file.size > MAX_TOTAL_BYTES) {
-        agregarToast('warning', 'Tamaño excedido', `"${file.name}" supera el límite total de 10 MB.`);
+      if (totalActual + file.size > MAX_ADJUNTOS_BYTES) {
+        agregarToast(
+          'warning',
+          'Peso máximo: 3 MB por correo',
+          `"${file.name}" supera el límite de 3 MB en total. Si es un archivo muy pesado, súbelo a Drive y pega el enlace en el mensaje.`
+        );
         continue;
       }
       const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -3843,34 +3865,64 @@ export const SecretariaLogisticsPage: React.FC = () => {
                       <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
-                  {adjuntosCorreo.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {adjuntosCorreo.map((adj) => (
-                        <span
-                          key={adj.id}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 text-[#082F64] text-[11px] font-semibold max-w-full"
-                        >
-                          <Paperclip className="w-3 h-3 shrink-0" />
-                          <span className="truncate max-w-[200px]">{adj.fileName}</span>
-                          <span className="text-[10px] text-slate-500 shrink-0">
-                            ({adj.sizeBytes >= 1024 * 1024
-                              ? `${(adj.sizeBytes / (1024 * 1024)).toFixed(1)} MB`
-                              : `${Math.max(1, Math.round(adj.sizeBytes / 1024))} KB`})
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setAdjuntosCorreo((prev) => prev.filter((item) => item.id !== adj.id))
-                            }
-                            title="Quitar archivo"
-                            className="p-0.5 rounded hover:bg-blue-200/70 text-slate-500 hover:text-rose-600 cursor-pointer"
+                  {adjuntosCorreo.length > 0 && (() => {
+                    const bytesAdjuntos =
+                      adjuntosCorreo.reduce((acc, a) => acc + a.sizeBytes, 0) +
+                      (adjuntarColacionFijo ? PESO_COLACION_FIJO_BYTES : 0);
+                    const pct = Math.min(100, Math.round((bytesAdjuntos / MAX_ADJUNTOS_BYTES) * 100));
+                    const excedido = bytesAdjuntos > MAX_ADJUNTOS_BYTES;
+                    return (
+                      <div className="mt-2 space-y-1.5">
+                        <div className="flex flex-wrap gap-1.5">
+                          {adjuntosCorreo.map((adj) => (
+                            <span
+                              key={adj.id}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 text-[#082F64] text-[11px] font-semibold max-w-full"
+                            >
+                              <Paperclip className="w-3 h-3 shrink-0" />
+                              <span className="truncate max-w-[200px]">{adj.fileName}</span>
+                              <span className="text-[10px] text-slate-500 shrink-0">
+                                ({adj.sizeBytes >= 1024 * 1024
+                                  ? `${(adj.sizeBytes / (1024 * 1024)).toFixed(1)} MB`
+                                  : `${Math.max(1, Math.round(adj.sizeBytes / 1024))} KB`})
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setAdjuntosCorreo((prev) => prev.filter((item) => item.id !== adj.id))
+                                }
+                                title="Quitar archivo"
+                                className="p-0.5 rounded hover:bg-blue-200/70 text-slate-500 hover:text-rose-600 cursor-pointer"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                        <div className="flex items-center gap-2 text-[10px]">
+                          <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all ${
+                                excedido
+                                  ? 'bg-rose-500'
+                                  : pct >= 80
+                                    ? 'bg-amber-500'
+                                    : 'bg-emerald-500'
+                              }`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <span
+                            className={`font-mono font-bold shrink-0 ${
+                              excedido ? 'text-rose-600' : 'text-slate-500'
+                            }`}
                           >
-                            <X className="w-3 h-3" />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  )}
+                            {(bytesAdjuntos / (1024 * 1024)).toFixed(2)} / 3.0 MB máx.
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Destinatario adicional por correo manual */}
