@@ -3,12 +3,15 @@ import {
   formatearMayusculas,
   formatearNombreDocenteTitleCase
 } from './textFormatters';
+import { GeneroPersona, resolverTratamientoBachiller } from './genderDetector';
 
 export interface PlantillaMensajeInput {
   modalidad: ModalidadTrabajoId; // 'tesis' | 'suficiencia'
   esReprogramacion?: boolean;
   tesistaNombre: string;
+  tesistaGenero?: GeneroPersona;
   tesista2Nombre?: string;
+  tesista2Genero?: GeneroPersona;
   tituloTesis: string;
   fechaIso: string; // YYYY-MM-DD
   horaTexto: string; // ej. '11:00 a. m.' o '12:00 p. m.'
@@ -124,7 +127,7 @@ export function generarCorreoJuradosOficial(input: PlantillaMensajeInput): {
   mensaje: string;
 } {
   const esSuficiencia = input.modalidad === 'suficiencia';
-  const { esPareja, nombresMayus } = formatearNombresBachilleres(
+  const { nombresMayus } = formatearNombresBachilleres(
     input.tesistaNombre,
     input.tesista2Nombre
   );
@@ -141,12 +144,16 @@ export function generarCorreoJuradosOficial(input: PlantillaMensajeInput): {
     ? 'Trabajo de Suficiencia Profesional'
     : 'Trabajo de Tesis';
 
-  const bachillerEtiqueta = esPareja
-    ? `los Bachilleres ${nombresMayus}`
-    : `el/la Bachiller ${nombresMayus}`;
+  const tratamiento = resolverTratamientoBachiller({
+    tesistaNombre: input.tesistaNombre,
+    tesista2Nombre: input.tesista2Nombre,
+    genero1: input.tesistaGenero,
+    genero2: input.tesista2Genero
+  });
+  const bachillerConPreposicion = `${tratamiento.deBachillerOracion} ${nombresMayus}`;
 
   const docEmpastado = esSuficiencia
-    ? 'Trabajo de Suficiencia Profesional empastado'
+    ? 'Trabajo de Suficiencia Profesional' + ' empastado'
     : 'Tesis empastada';
 
   const actasSustentacion = esSuficiencia
@@ -163,7 +170,7 @@ export function generarCorreoJuradosOficial(input: PlantillaMensajeInput): {
 ${docentesLista.join('\n')}
 Docentes del Departamento Académico de Ingeniería Industrial.
 
-Reciban un cordial saludo. Por medio del presente, se les adjunta la invitación para el proceso de evaluación de la sustentación del ${modalidadEtiqueta} de ${bachillerEtiqueta}, en calidad de Miembros del Jurado Dictaminador.
+Reciban un cordial saludo. Por medio del presente, se les adjunta la invitación para el proceso de evaluación de la sustentación del ${modalidadEtiqueta} ${bachillerConPreposicion}, en calidad de Miembros del Jurado Dictaminador.
 
 ${introTitulo}: “${titulo}” La sustentación se realizará el ${fechaLarga}, a las ${hora}, en ${lugarConArt}.
 
@@ -262,7 +269,7 @@ Para que no se te escape ningún detalle, te he preparado un resumen rápido con
  */
 export function generarWhatsappDocentesOficial(input: PlantillaMensajeInput): string {
   const esSuficiencia = input.modalidad === 'suficiencia';
-  const { esPareja, nombresMayus } = formatearNombresBachilleres(
+  const { nombresMayus } = formatearNombresBachilleres(
     input.tesistaNombre,
     input.tesista2Nombre
   );
@@ -284,9 +291,13 @@ export function generarWhatsappDocentesOficial(input: PlantillaMensajeInput): st
     ? 'Trabajo de Suficiencia Profesional'
     : 'Trabajo de Tesis';
 
-  const bachillerTexto = esPareja
-    ? `los Bachilleres ${nombresMayus}`
-    : `el/la Bachiller ${nombresMayus}`;
+  const tratamiento = resolverTratamientoBachiller({
+    tesistaNombre: input.tesistaNombre,
+    tesista2Nombre: input.tesista2Nombre,
+    genero1: input.tesistaGenero,
+    genero2: input.tesista2Genero
+  });
+  const bachillerConPreposicion = `${tratamiento.deBachillerOracion} ${nombresMayus}`;
 
   const directorNombre =
     formatearNombreDocenteTitleCase(input.directorNombre) || 'Ms. Ángel Hernández Molina';
@@ -295,7 +306,7 @@ export function generarWhatsappDocentesOficial(input: PlantillaMensajeInput): st
   return `Estimados docentes:
 ${juradosLineas.join('\n')}
 
-Reciban un cordial saludo. La presente es para recordarles que tienen programada la sustentación de ${modalidadEtiqueta} de ${bachillerTexto}.
+Reciban un cordial saludo. La presente es para recordarles que tienen programada la sustentación de ${modalidadEtiqueta} ${bachillerConPreposicion}.
 
 Toda la información detallada ha sido enviada a sus correos institucionales. El evento se realizará bajo la siguiente programación:
 

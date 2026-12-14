@@ -31,6 +31,7 @@ import {
   formatearMayusculas,
   formatearNombreDocenteTitleCase
 } from '../utils/textFormatters';
+import { detectarGeneroPorNombre } from '../utils/genderDetector';
 import { SecretariaHoyTab } from '../components/secretaria/SecretariaHoyTab';
 import { IngenieroCombobox } from '../components/secretaria/IngenieroCombobox';
 import { HorarioVisualPicker } from '../components/secretaria/HorarioVisualPicker';
@@ -97,10 +98,12 @@ interface BorradorTesistaModal {
   abierto: boolean;
   editId?: string;
   nombre: string;
+  genero?: GeneroBachiller;
   telefono: string;
   correo: string;
   enPareja: boolean;
   nombre2: string;
+  genero2?: GeneroBachiller;
   telefono2: string;
   correo2: string;
   titulo: string;
@@ -492,10 +495,18 @@ export const SecretariaLogisticsPage: React.FC = () => {
   });
 
   const [formNombre, setFormNombre] = useState<string>(() => borradorInicial?.nombre || '');
+  const [formGenero, setFormGenero] = useState<GeneroBachiller>(() =>
+    borradorInicial?.genero || detectarGeneroPorNombre(borradorInicial?.nombre || '')
+  );
   const [formTelefono, setFormTelefono] = useState<string>(() => borradorInicial?.telefono || '');
   const [formCorreo, setFormCorreo] = useState<string>(() => borradorInicial?.correo || '');
   const [formEnPareja, setFormEnPareja] = useState<boolean>(() => Boolean(borradorInicial?.enPareja));
   const [formNombre2, setFormNombre2] = useState<string>(() => borradorInicial?.nombre2 || '');
+  const [formGenero2, setFormGenero2] = useState<GeneroBachiller>(() =>
+    borradorInicial?.genero2 || detectarGeneroPorNombre(borradorInicial?.nombre2 || '')
+  );
+  const formGeneroManualRef = useRef<boolean>(Boolean(borradorInicial?.genero));
+  const formGenero2ManualRef = useRef<boolean>(Boolean(borradorInicial?.genero2));
   const [formTelefono2, setFormTelefono2] = useState<string>(() => borradorInicial?.telefono2 || '');
   const [formCorreo2, setFormCorreo2] = useState<string>(() => borradorInicial?.correo2 || '');
   const [formTitulo, setFormTitulo] = useState<string>(() => borradorInicial?.titulo || '');
@@ -518,10 +529,12 @@ export const SecretariaLogisticsPage: React.FC = () => {
       abierto: true,
       editId: editandoSeg?.id,
       nombre: formNombre,
+      genero: formGenero,
       telefono: formTelefono,
       correo: formCorreo,
       enPareja: formEnPareja,
       nombre2: formNombre2,
+      genero2: formGenero2,
       telefono2: formTelefono2,
       correo2: formCorreo2,
       titulo: formTitulo,
@@ -545,10 +558,12 @@ export const SecretariaLogisticsPage: React.FC = () => {
     modalSeguimientoAbierto,
     editandoSeg,
     formNombre,
+    formGenero,
     formTelefono,
     formCorreo,
     formEnPareja,
     formNombre2,
+    formGenero2,
     formTelefono2,
     formCorreo2,
     formTitulo,
@@ -602,10 +617,14 @@ export const SecretariaLogisticsPage: React.FC = () => {
 
   const limpiarFormularioTesista = () => {
     setFormNombre('');
+    setFormGenero('masculino');
+    formGeneroManualRef.current = false;
     setFormTelefono('');
     setFormCorreo('');
     setFormEnPareja(false);
     setFormNombre2('');
+    setFormGenero2('masculino');
+    formGenero2ManualRef.current = false;
     setFormTelefono2('');
     setFormCorreo2('');
     setFormTitulo('');
@@ -694,10 +713,17 @@ export const SecretariaLogisticsPage: React.FC = () => {
     if (item) {
       setEditandoSeg(item);
       setFormNombre(item.tesistaNombre);
+      setFormGenero(item.tesistaGenero || detectarGeneroPorNombre(item.tesistaNombre));
+      formGeneroManualRef.current = Boolean(item.tesistaGenero);
       setFormTelefono(normalizarCelularPeru(item.tesistaTelefono || ''));
       setFormCorreo(item.tesistaCorreo);
       setFormEnPareja(Boolean(item.tesista2Nombre || item.tesista2Telefono || item.tesista2Correo));
       setFormNombre2(item.tesista2Nombre || '');
+      setFormGenero2(
+        item.tesista2Genero ||
+          (item.tesista2Nombre ? detectarGeneroPorNombre(item.tesista2Nombre) : 'masculino')
+      );
+      formGenero2ManualRef.current = Boolean(item.tesista2Genero);
       setFormTelefono2(normalizarCelularPeru(item.tesista2Telefono || ''));
       setFormCorreo2(item.tesista2Correo || '');
       setFormTitulo(item.tituloTesis);
@@ -712,10 +738,14 @@ export const SecretariaLogisticsPage: React.FC = () => {
       const borrador = leerBorradorTesista();
       if (borrador && !borrador.editId && borradorTieneContenido(borrador)) {
         setFormNombre(borrador.nombre || '');
+        setFormGenero(borrador.genero || detectarGeneroPorNombre(borrador.nombre || ''));
+        formGeneroManualRef.current = Boolean(borrador.genero);
         setFormTelefono(borrador.telefono || '');
         setFormCorreo(borrador.correo || '');
         setFormEnPareja(Boolean(borrador.enPareja));
         setFormNombre2(borrador.nombre2 || '');
+        setFormGenero2(borrador.genero2 || detectarGeneroPorNombre(borrador.nombre2 || ''));
+        formGenero2ManualRef.current = Boolean(borrador.genero2);
         setFormTelefono2(borrador.telefono2 || '');
         setFormCorreo2(borrador.correo2 || '');
         setFormTitulo(borrador.titulo || '');
@@ -746,9 +776,11 @@ export const SecretariaLogisticsPage: React.FC = () => {
       id: editandoSeg ? editandoSeg.id : `seg-${Date.now()}`,
       codigoMatricula: editandoSeg?.codigoMatricula || '',
       tesistaNombre: formatearMayusculas(sanitizeText(formNombre)),
+      tesistaGenero: formGenero,
       tesistaCorreo: sanitizeText(formCorreo.trim().toLowerCase()),
       tesistaTelefono: tel1 || undefined,
       tesista2Nombre: formEnPareja && formNombre2.trim() ? formatearMayusculas(sanitizeText(formNombre2)) : undefined,
+      tesista2Genero: formEnPareja && formNombre2.trim() ? formGenero2 : undefined,
       tesista2Codigo: editandoSeg?.tesista2Codigo,
       tesista2Correo: formEnPareja && formCorreo2.trim() ? sanitizeText(formCorreo2.trim().toLowerCase()) : undefined,
       tesista2Telefono: formEnPareja && tel2 ? tel2 : undefined,
@@ -863,13 +895,21 @@ export const SecretariaLogisticsPage: React.FC = () => {
 
     if (flyerDatosActivos && coincideFlyerActivo) {
       const modNuevo = nuevo.modalidadTrabajo || 'tesis';
+      const gen1Nuevo = nuevo.tesistaGenero || detectarGeneroPorNombre(nuevo.tesistaNombre);
+      const gen2Nuevo = nuevo.tesista2Nombre
+        ? nuevo.tesista2Genero || detectarGeneroPorNombre(nuevo.tesista2Nombre)
+        : undefined;
       setTesistaDespachoActivoId(nuevo.id);
       setModalidadDespacho(modNuevo);
+      setGeneroBachiller(gen1Nuevo);
+      if (gen2Nuevo) setGeneroSegundoBachiller(gen2Nuevo);
       seleccionarDestinatariosPorPlantilla(plantillaCorreoActiva, nuevo);
       regenerarFlyerDesdeDatos(
         {
           ...flyerDatosActivos,
           modalidad: modNuevo,
+          generoBachiller: gen1Nuevo,
+          generoSegundoBachiller: gen2Nuevo,
           tesistaNombre: nuevo.tesistaNombre,
           segundoBachiller: nuevo.tesista2Nombre || '',
           tituloTesis: nuevo.tituloTesis,
@@ -1041,7 +1081,8 @@ export const SecretariaLogisticsPage: React.FC = () => {
     scaleCanvas: number;
   }>({ activo: false, startX: 0, startY: 0, origOx: 0, origOy: 0, scaleCanvas: 1 });
   const encuadreRafRef = useRef<number | null>(null);
-  const [generoBachiller, setGeneroBachiller] = useState<GeneroBachiller>('femenino');
+  const [generoBachiller, setGeneroBachiller] = useState<GeneroBachiller>('masculino');
+  const [generoSegundoBachiller, setGeneroSegundoBachiller] = useState<GeneroBachiller>('masculino');
   const fotoAgradecimientoInputRef = useRef<HTMLInputElement | null>(null);
   const [fbStatus, setFbStatus] = useState<{
     connected: boolean;
@@ -1104,7 +1145,9 @@ export const SecretariaLogisticsPage: React.FC = () => {
     modalidad: modalidadOverride || datos.modalidad || modalidadDespacho,
     esReprogramacion: datos.tipo === 'reprogramacion',
     tesistaNombre: datos.tesistaNombre,
+    tesistaGenero: datos.generoBachiller,
     tesista2Nombre: datos.segundoBachiller,
+    tesista2Genero: datos.generoSegundoBachiller,
     tituloTesis: datos.tituloTesis,
     fechaIso: datos.fechaJueves,
     horaTexto: datos.horario,
@@ -1258,6 +1301,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
           ...flyerDatosActivos,
           tipo: 'agradecimiento',
           generoBachiller,
+          generoSegundoBachiller: flyerDatosActivos.segundoBachiller ? generoSegundoBachiller : undefined,
           fotoAgradecimientoDataUrl: fotoAgradecimientoUrl,
           fotoOffsetX: oxClamped,
           fotoOffsetY: oyClamped,
@@ -1286,6 +1330,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
             ...flyerDatosActivos,
             tipo: 'agradecimiento',
             generoBachiller,
+            generoSegundoBachiller: flyerDatosActivos.segundoBachiller ? generoSegundoBachiller : undefined,
             fotoAgradecimientoDataUrl: dataUrl,
             fotoOffsetX: 0,
             fotoOffsetY: 0,
@@ -1365,8 +1410,15 @@ export const SecretariaLogisticsPage: React.FC = () => {
     const horarioStr = horarioJueves || '11:00 a.m.';
     const lugarStr = lugarJueves || 'Auditorio de la Escuela de Ingeniería Industrial';
     const modSeg: ModalidadTrabajoId = seg.modalidadTrabajo || 'tesis';
+    const gen1Auto: GeneroBachiller =
+      seg.tesistaGenero || detectarGeneroPorNombre(seg.tesistaNombre);
+    const gen2Auto: GeneroBachiller | undefined = seg.tesista2Nombre
+      ? seg.tesista2Genero || detectarGeneroPorNombre(seg.tesista2Nombre)
+      : undefined;
 
     setTesistaDespachoActivoId(seg.id);
+    setGeneroBachiller(gen1Auto);
+    if (gen2Auto) setGeneroSegundoBachiller(gen2Auto);
     setMostrarTodosTesistasCheck(false);
     setEditCorreoTesista(null);
     setBusquedaTesistaCheck('');
@@ -1381,7 +1433,8 @@ export const SecretariaLogisticsPage: React.FC = () => {
     const flyerInput: FlyerSustentacionInput = {
       tipo: tipoFlyer,
       modalidad: modSeg,
-      generoBachiller,
+      generoBachiller: gen1Auto,
+      generoSegundoBachiller: gen2Auto,
       fotoAgradecimientoDataUrl: tipoFlyer === 'agradecimiento' ? fotoAgradecimientoUrl : undefined,
       tesistaNombre: seg.tesistaNombre,
       segundoBachiller: seg.tesista2Nombre || '',
@@ -2770,7 +2823,13 @@ export const SecretariaLogisticsPage: React.FC = () => {
                               {
                                 ...flyerDatosActivos,
                                 tipo: 'agradecimiento',
-                                generoBachiller,
+                                generoBachiller:
+                                  flyerDatosActivos.generoBachiller ||
+                                  detectarGeneroPorNombre(flyerDatosActivos.tesistaNombre),
+                                generoSegundoBachiller: flyerDatosActivos.segundoBachiller
+                                  ? flyerDatosActivos.generoSegundoBachiller ||
+                                    detectarGeneroPorNombre(flyerDatosActivos.segundoBachiller)
+                                  : undefined,
                                 fotoAgradecimientoDataUrl: fotoAgradecimientoUrl || undefined
                               },
                               false
@@ -2874,25 +2933,8 @@ export const SecretariaLogisticsPage: React.FC = () => {
                             <Upload className="w-6 h-6" />
                           </button>
 
-                          {!flyerDatosActivos.segundoBachiller && (
+                          {!flyerDatosActivos.segundoBachiller ? (
                             <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-slate-200">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setGeneroBachiller('femenino');
-                                  regenerarFlyerDesdeDatos(
-                                    { ...flyerDatosActivos, tipo: 'agradecimiento', generoBachiller: 'femenino' },
-                                    false
-                                  );
-                                }}
-                                className={`px-2 py-1 rounded-md text-[10px] font-extrabold cursor-pointer ${
-                                  generoBachiller === 'femenino'
-                                    ? 'bg-[#082F64] text-white'
-                                    : 'text-slate-600 hover:bg-slate-100'
-                                }`}
-                              >
-                                Ella (La Bachiller)
-                              </button>
                               <button
                                 type="button"
                                 onClick={() => {
@@ -2908,7 +2950,73 @@ export const SecretariaLogisticsPage: React.FC = () => {
                                     : 'text-slate-600 hover:bg-slate-100'
                                 }`}
                               >
-                                Él (El Bachiller)
+                                Él (Del Bachiller)
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setGeneroBachiller('femenino');
+                                  regenerarFlyerDesdeDatos(
+                                    { ...flyerDatosActivos, tipo: 'agradecimiento', generoBachiller: 'femenino' },
+                                    false
+                                  );
+                                }}
+                                className={`px-2 py-1 rounded-md text-[10px] font-extrabold cursor-pointer ${
+                                  generoBachiller === 'femenino'
+                                    ? 'bg-[#082F64] text-white'
+                                    : 'text-slate-600 hover:bg-slate-100'
+                                }`}
+                              >
+                                Ella (De la Bachiller)
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-slate-200">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setGeneroBachiller('masculino');
+                                  setGeneroSegundoBachiller('masculino');
+                                  regenerarFlyerDesdeDatos(
+                                    {
+                                      ...flyerDatosActivos,
+                                      tipo: 'agradecimiento',
+                                      generoBachiller: 'masculino',
+                                      generoSegundoBachiller: 'masculino'
+                                    },
+                                    false
+                                  );
+                                }}
+                                className={`px-2 py-1 rounded-md text-[10px] font-extrabold cursor-pointer ${
+                                  !(generoBachiller === 'femenino' && generoSegundoBachiller === 'femenino')
+                                    ? 'bg-[#082F64] text-white'
+                                    : 'text-slate-600 hover:bg-slate-100'
+                                }`}
+                              >
+                                Los Bachilleres
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setGeneroBachiller('femenino');
+                                  setGeneroSegundoBachiller('femenino');
+                                  regenerarFlyerDesdeDatos(
+                                    {
+                                      ...flyerDatosActivos,
+                                      tipo: 'agradecimiento',
+                                      generoBachiller: 'femenino',
+                                      generoSegundoBachiller: 'femenino'
+                                    },
+                                    false
+                                  );
+                                }}
+                                className={`px-2 py-1 rounded-md text-[10px] font-extrabold cursor-pointer ${
+                                  generoBachiller === 'femenino' && generoSegundoBachiller === 'femenino'
+                                    ? 'bg-[#082F64] text-white'
+                                    : 'text-slate-600 hover:bg-slate-100'
+                                }`}
+                              >
+                                Las Bachilleres
                               </button>
                             </div>
                           )}
@@ -4838,11 +4946,54 @@ export const SecretariaLogisticsPage: React.FC = () => {
                     type="text"
                     required
                     value={formNombre}
-                    onChange={(e) => setFormNombre(e.target.value)}
-                    onBlur={(e) => setFormNombre(formatearMayusculas(e.target.value))}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setFormNombre(val);
+                      if (!formGeneroManualRef.current && val.trim()) {
+                        setFormGenero(detectarGeneroPorNombre(val));
+                      }
+                    }}
+                    onBlur={(e) => {
+                      const fmt = formatearMayusculas(e.target.value);
+                      setFormNombre(fmt);
+                      if (!formGeneroManualRef.current && fmt) {
+                        setFormGenero(detectarGeneroPorNombre(fmt));
+                      }
+                    }}
                     placeholder="Apellidos y nombres"
                     className="w-full p-2 rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 uppercase placeholder:normal-case"
                   />
+                  <div className="mt-1.5 flex items-center gap-1">
+                    <span className="text-[10px] font-semibold text-slate-500 mr-0.5">Pronombre:</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        formGeneroManualRef.current = true;
+                        setFormGenero('masculino');
+                      }}
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer border transition-all ${
+                        formGenero === 'masculino'
+                          ? 'bg-[#082F64] text-white border-[#082F64]'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      Él (El Bachiller)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        formGeneroManualRef.current = true;
+                        setFormGenero('femenino');
+                      }}
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer border transition-all ${
+                        formGenero === 'femenino'
+                          ? 'bg-[#082F64] text-white border-[#082F64]'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      Ella (La Bachiller)
+                    </button>
+                  </div>
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
@@ -4902,11 +5053,54 @@ export const SecretariaLogisticsPage: React.FC = () => {
                     <input
                       type="text"
                       value={formNombre2}
-                      onChange={(e) => setFormNombre2(e.target.value)}
-                      onBlur={(e) => setFormNombre2(formatearMayusculas(e.target.value))}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setFormNombre2(val);
+                        if (!formGenero2ManualRef.current && val.trim()) {
+                          setFormGenero2(detectarGeneroPorNombre(val));
+                        }
+                      }}
+                      onBlur={(e) => {
+                        const fmt = formatearMayusculas(e.target.value);
+                        setFormNombre2(fmt);
+                        if (!formGenero2ManualRef.current && fmt) {
+                          setFormGenero2(detectarGeneroPorNombre(fmt));
+                        }
+                      }}
                       placeholder="Apellidos y nombres"
                       className="w-full p-2 rounded-xl border border-sky-200 bg-white text-slate-900 placeholder:text-slate-400 uppercase placeholder:normal-case"
                     />
+                    <div className="mt-1.5 flex items-center gap-1">
+                      <span className="text-[10px] font-semibold text-sky-900/70 mr-0.5">Pronombre:</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          formGenero2ManualRef.current = true;
+                          setFormGenero2('masculino');
+                        }}
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer border transition-all ${
+                          formGenero2 === 'masculino'
+                            ? 'bg-sky-700 text-white border-sky-700'
+                            : 'bg-white text-slate-600 border-sky-200 hover:bg-sky-50'
+                        }`}
+                      >
+                        Él
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          formGenero2ManualRef.current = true;
+                          setFormGenero2('femenino');
+                        }}
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer border transition-all ${
+                          formGenero2 === 'femenino'
+                            ? 'bg-sky-700 text-white border-sky-700'
+                            : 'bg-white text-slate-600 border-sky-200 hover:bg-sky-50'
+                        }`}
+                      >
+                        Ella
+                      </button>
+                    </div>
                   </div>
                   <div>
                     <label className="block font-bold text-sky-950 mb-1">Celular 2 (+51):</label>

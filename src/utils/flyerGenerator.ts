@@ -15,11 +15,13 @@ import {
   formatearMayusculas,
   formatearNombreDocenteTitleCase
 } from './textFormatters';
+import { resolverTratamientoBachiller } from './genderDetector';
 
 export interface FlyerSustentacionInput {
   tipo?: TipoFlyerInvitacion;
   modalidad?: 'tesis' | 'suficiencia';
   generoBachiller?: GeneroBachiller;
+  generoSegundoBachiller?: GeneroBachiller;
   fotoAgradecimientoDataUrl?: string;
   fotoOffsetX?: number;
   fotoOffsetY?: number;
@@ -318,8 +320,15 @@ export async function generarFlyerAgradecimientoPng(data: FlyerSustentacionInput
     bachilleresRaw.push(data.segundoBachiller.trim().toUpperCase());
   }
   const bachilleres = Array.from(new Set(bachilleresRaw)).slice(0, 2);
-  const esPareja = bachilleres.length >= 2;
-  const esFemenino = !esPareja && (data.generoBachiller || 'femenino') === 'femenino';
+  const tratamiento = resolverTratamientoBachiller({
+    tesistaNombre: bachilleres[0] || '',
+    tesista2Nombre: bachilleres[1] || '',
+    genero1: data.generoBachiller,
+    genero2: data.generoSegundoBachiller
+  });
+  const esPareja = tratamiento.esPareja;
+  const ambasFemenino = tratamiento.ambasFemenino;
+  const esFemenino = tratamiento.esFemeninoSingular;
 
   const modalidadBold = esSuficiencia
     ? 'SUSTENTACIÓN DEL TRABAJO DE SUFICIENCIA PROFESIONAL,'
@@ -328,11 +337,7 @@ export async function generarFlyerAgradecimientoPng(data: FlyerSustentacionInput
     .replace(/^[“""]+|[”""]+$/g, '')
     .trim()
     .toUpperCase();
-  const deBachillerTexto = esPareja
-    ? 'DE LOS BACHILLERES:'
-    : esFemenino
-      ? 'DE LA BACHILLER:'
-      : 'DEL BACHILLER:';
+  const deBachillerTexto = tratamiento.deBachillerMayus;
 
   const segmentos: { text: string; bold: boolean }[] = [
     {
@@ -514,12 +519,16 @@ export async function generarFlyerAgradecimientoPng(data: FlyerSustentacionInput
   );
 
   const citaLinea1 = esPareja
-    ? '“SU ESFUERZO Y DEDICACIÓN LOS HA TRAÍDO HASTA AQUÍ; EL FUTURO ESTÁ LISTO'
+    ? ambasFemenino
+      ? '“SU ESFUERZO Y DEDICACIÓN LAS HA TRAÍDO HASTA AQUÍ; EL FUTURO ESTÁ LISTO'
+      : '“SU ESFUERZO Y DEDICACIÓN LOS HA TRAÍDO HASTA AQUÍ; EL FUTURO ESTÁ LISTO'
     : esFemenino
       ? '“SU ESFUERZO Y DEDICACIÓN LA HA TRAÍDO HASTA AQUÍ; EL FUTURO ESTÁ LISTO'
       : '“SU ESFUERZO Y DEDICACIÓN LO HA TRAÍDO HASTA AQUÍ; EL FUTURO ESTÁ LISTO';
   const citaLinea2 = esPareja
-    ? 'PARA RECIBIRLOS.”'
+    ? ambasFemenino
+      ? 'PARA RECIBIRLAS.”'
+      : 'PARA RECIBIRLOS.”'
     : esFemenino
       ? 'PARA RECIBIRLA.”'
       : 'PARA RECIBIRLO.”';

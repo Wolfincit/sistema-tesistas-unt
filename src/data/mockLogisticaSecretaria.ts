@@ -125,9 +125,11 @@ export interface SeguimientoTesisItem {
   id: string;
   codigoMatricula: string;
   tesistaNombre: string;
+  tesistaGenero?: 'masculino' | 'femenino';
   tesistaCorreo: string;
   tesistaTelefono?: string;
   tesista2Nombre?: string;
+  tesista2Genero?: 'masculino' | 'femenino';
   tesista2Codigo?: string;
   tesista2Correo?: string;
   tesista2Telefono?: string;
