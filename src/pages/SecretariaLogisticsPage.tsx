@@ -688,9 +688,17 @@ export const SecretariaLogisticsPage: React.FC = () => {
     } catch {}
   };
 
-  const handleAgregarIngenieroDesdeSelector = async (nuevo: { nombre: string; correo: string }) => {
-    const nombreLimpio = formatearNombreDocenteTitleCase(sanitizeText(nuevo.nombre));
+  const handleAgregarIngenieroDesdeSelector = async (nuevo: {
+    nombre: string;
+    correo: string;
+    telefono?: string;
+  }) => {
     const correoLimpio = sanitizeText(nuevo.correo.trim().toLowerCase());
+    const telLimpio = normalizarCelularPeru(nuevo.telefono || '');
+    const nombreBase =
+      nuevo.nombre.trim() ||
+      (correoLimpio.includes('@') ? correoLimpio.split('@')[0] : telLimpio ? `Ing. +51 ${telLimpio}` : '');
+    const nombreLimpio = formatearNombreDocenteTitleCase(sanitizeText(nombreBase));
     if (!nombreLimpio) return;
 
     const existente = directorioJurado.find(
@@ -706,7 +714,8 @@ export const SecretariaLogisticsPage: React.FC = () => {
           ? {
               ...ing,
               nombre: nombreLimpio,
-              correo: correoLimpio || ing.correo
+              correo: correoLimpio || ing.correo,
+              telefono: telLimpio || ing.telefono
             }
           : ing
       );
@@ -715,6 +724,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
         id: `ing-${Date.now()}`,
         nombre: nombreLimpio,
         correo: correoLimpio,
+        telefono: telLimpio || undefined,
         especialidad: 'Ingeniería Industrial',
         categoria: 'Docente UNT',
         activo: true
@@ -724,10 +734,11 @@ export const SecretariaLogisticsPage: React.FC = () => {
 
     setDirectorioJurado(actualizados);
     await logisticaSecretariaService.saveDirectorioJurado(actualizados);
+    const detalle = [correoLimpio, telLimpio ? `+51 ${telLimpio}` : ''].filter(Boolean).join(' · ');
     agregarToast(
       'success',
       existente ? 'Docente actualizado' : 'Ingeniero agregado a la lista',
-      correoLimpio ? `${nombreLimpio} (${correoLimpio})` : nombreLimpio
+      detalle ? `${nombreLimpio} (${detalle})` : nombreLimpio
     );
   };
 

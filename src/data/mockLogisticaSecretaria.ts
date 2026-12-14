@@ -191,6 +191,7 @@ export interface IngenieroJuradoItem {
   id: string;
   nombre: string;
   correo: string;
+  telefono?: string;
   especialidad: string;
   categoria: string;
   activo: boolean;
