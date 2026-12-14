@@ -72,7 +72,7 @@
           />
         </div>
         <div id="filterPills" class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1 sm:pb-0 text-xs">
-          <button data-cat="todos" class="cat-btn px-3 py-1.5 rounded-lg font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Todos (12)</button>
+          <button data-cat="todos" class="cat-btn px-3 py-1.5 rounded-lg font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Todos (13)</button>
           <button data-cat="config" class="cat-btn px-3 py-1.5 rounded-lg font-bold border border-[var(--border)] cursor-pointer">Configuración Inicial</button>
           <button data-cat="operacion" class="cat-btn px-3 py-1.5 rounded-lg font-bold border border-[var(--border)] cursor-pointer">Uso Diario (Jueves)</button>
           <button data-cat="envios" class="cat-btn px-3 py-1.5 rounded-lg font-bold border border-[var(--border)] cursor-pointer">Correos, WhatsApp y Facebook</button>
@@ -130,15 +130,15 @@
           </p>
         </div>
         <div class="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-1">
-          <div class="font-extrabold text-[var(--primary)]">Sincronización Automática y Anti-Duplicados</div>
+          <div class="font-extrabold text-[var(--primary)]">Sincronización Total, Cruces y Auto-purga</div>
           <p class="text-[var(--muted-foreground)]">
-            Si editas un tesista (título, modalidad, asesor o jurados), su reserva en <strong>1. Agenda Jueves</strong> y su flyer en <strong>2. Flyer y Correos</strong> se actualizan automáticamente sin crear duplicados.
+            Si editas un tesista o cambias <strong>Lugar / Día / Hora</strong> desde el Flyer, la Agenda se actualiza sola. Además bloquea <strong>cruces de aula/hora y jurado simultáneo</strong>, y auto-purga reservas pasadas a los <strong>30 días</strong> (conservando Tesistas).
           </p>
         </div>
         <div class="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-1">
-          <div class="font-extrabold text-[var(--primary)]">Reloj Interactivo y Lista Desplegable</div>
+          <div class="font-extrabold text-[var(--primary)]">Género Automático, Hora Perú y Excel</div>
           <p class="text-[var(--muted-foreground)]">
-            En <strong>1. Agenda Jueves</strong> eliges hora y minutos con el <strong>reloj analógico interactivo</strong> (sin teclear), y en <strong>Preparar Jueves en 1 Clic</strong> cuentas con una lista desplegable ordenada para todas las sustentaciones.
+            Detecta automáticamente <strong>Él / Ella</strong> (y <strong>Los / Las</strong> en pareja) para Flyers y Correos, abre el calendario en <strong>hora oficial de Perú (Trujillo)</strong>, avisa si se cae el internet y permite <strong>Exportar el padrón a Excel</strong> en 1 clic.
           </p>
         </div>
       </div>
@@ -283,117 +283,133 @@
         num: '04',
         cat: 'operacion',
         shortTitle: 'Padrón Tesistas',
-        title: 'Pestaña "Tesistas": Padrón, Celular (+51) y Resultados',
-        summary: 'Administra la lista completa de tesistas (individuales o en pareja), llama o escribe directo por WhatsApp y marca quién aprobó o desaprobó.',
+        title: 'Pestaña "Tesistas": Padrón, Celular (+51), Resultados y Exportar a Excel',
+        summary: 'Administra el padrón histórico completo (individuales o en pareja), abre WhatsApp en 1 clic, marca resultados y exporta todo a Excel.',
         img: 'manual_04_padron_tesistas.png',
         boxes: [
           { n: 1, label: 'Buscador y Filtros', desc: 'Busca por nombre, celular, correo o título; filtra por Todos, Pendiente, ✓ Aprobados o ✕ Desaprobados.' },
-          { n: 2, label: 'Nuevo Tesista / Borrador', desc: 'Abre el registro. Si dejaste un formulario a medias al recargar, este botón dice "Continuar borrador".' },
+          { n: 2, label: 'Nuevo Tesista / Borrador', desc: 'Abre el registro ampliado. Si dejaste un formulario a medias al recargar, este botón dice "Continuar borrador".' },
           { n: 3, label: 'Tesista y Celular +51', desc: 'El número verde +51 abre directamente el chat de WhatsApp del alumno en 1 clic.' },
-          { n: 4, label: 'Resultado Sustentación', desc: 'Marca Pendiente, ✓ Aprobó o ✕ Desaprobó por cada alumno (incluso independiente cuando son pareja). También tienes ✏️ Editar, 🗑️ Eliminar, Flyer y Felicitación.' },
-          { n: 5, label: 'Deshacer (Ctrl+Z)', desc: 'Si borras o cambias algo por error, este botón restaura el estado anterior al instante.' }
+          { n: 4, label: 'Acciones Rápidas y Resultados', desc: 'Marca Pendiente, ✓ Aprobó o ✕ Desaprobó por cada alumno (incluso independiente cuando son pareja), genera Flyer o Felicitación, edita o elimina.' },
+          { n: 5, label: 'Exportar padrón a Excel', desc: 'Descarga todo el padrón en un archivo listo para Microsoft Excel con tildes, celulares +51, correos, jurados, fechas y resultados.' }
         ],
-        keywords: 'tesistas padron celular +51 aprobo desaprobo deshacer pareja'
+        keywords: 'tesistas padron celular +51 aprobo desaprobo deshacer pareja excel exportar'
       },
       {
         id: 'paso-5',
         num: '05',
         cat: 'operacion',
         shortTitle: 'Nuevo Tesista',
-        title: 'Registrar Nuevo Tesista (Protegido, Formato Automático y Nuevos Jurados)',
-        summary: 'Registra al tesista sin perder tu avance aunque recargues o hagas clic fuera. Celular y Correo son opcionales.',
+        title: 'Registrar Nuevo Tesista (Género Automático, Dominio Rápido y Aviso Anti-Duplicados)',
+        summary: 'Ventana amplia y protegida contra cierres accidentales. Celular y Correo son opcionales, y si ya existe el mismo nombre completo te avisa antes de duplicar.',
         img: 'manual_05_nuevo_tesista.png',
         boxes: [
-          { n: 1, label: 'Nombre, Celular y Correo', desc: 'El Nombre siempre se convierte a MAYÚSCULAS. Celular (+51) y Correo son opcionales (puedes guardar solo con Nombre y Título).' },
-          { n: 2, label: '+ Agregar 2.º Tesista', desc: 'Activa los campos del segundo bachiller cuando la sustentación es en pareja.' },
-          { n: 3, label: 'Modalidad y Título', desc: 'Elige "Trabajo de Tesis" o "Suficiencia Profesional". El Título siempre se guarda automáticamente en MAYÚSCULAS.' },
-          { n: 4, label: 'Selectores de Jurado 1, 2, 3 y Asesor', desc: 'Listas desplegables buscables en formato Mayúsculas y Minúsculas con los 26 ingenieros UNT. Al final de la lista tienes "+ Agregar nuevo ingeniero a la lista".' }
+          { n: 1, label: 'Nombre + Género Automático (Él / Ella)', desc: 'El Nombre siempre se guarda en MAYÚSCULAS y el sistema detecta automáticamente Él / Ella (editable en 1 clic) para usar "Del Bachiller" o "De la Bachiller".' },
+          { n: 2, label: 'Correo Rápido con Dominio Predefinido', desc: 'Solo escribe el usuario y elige el dominio (@unitru.edu.pe, @gmail.com, @hotmail.com, @outlook.com u Otro). Valida formato automáticamente.' },
+          { n: 3, label: '+ Agregar 2.º Tesista', desc: 'Activa los campos del segundo bachiller (con su propio Género, Celular y Correo rápido) cuando la sustentación es en pareja.' },
+          { n: 4, label: 'Selectores de Jurado 1, 2, 3 y Asesor', desc: 'Listas buscables en Mayúsculas y Minúsculas. Al final de cada lista tienes "+ Agregar nuevo ingeniero a la lista".' }
         ],
-        keywords: 'nuevo editar modal jurado asesor mayusculas opcional borrador'
+        keywords: 'nuevo editar modal jurado asesor mayusculas opcional borrador genero dominio unitru gmail duplicado'
       },
       {
         id: 'paso-6',
         num: '06',
         cat: 'operacion',
-        shortTitle: 'Agenda Jueves',
-        title: '1. Agenda Jueves: Programar Sustentaciones (Hasta 3 por día)',
-        summary: 'Elige un jueves del calendario, asigna horario y auditorio/aula y pasa directo a generar el flyer y correos.',
-        img: 'manual_06_agenda_jueves.png',
+        shortTitle: 'Nuevo Ingeniero',
+        title: 'Agregar Nuevo Ingeniero a la Lista (Ventana Emergente Independiente)',
+        summary: 'Al pulsar "Agregar nuevo ingeniero a la lista" dentro de cualquier selector de Jurado o Asesor, se abre este cuadro aparte sin perder lo que estabas llenando.',
+        img: 'manual_05b_nuevo_ingeniero.png',
         boxes: [
-          { n: 1, label: 'Sub-pestañas del flujo', desc: 'Trabaja en orden: primero "1. Agenda Jueves" y luego "2. Flyer y Correos".' },
-          { n: 2, label: 'Calendario de Jueves', desc: 'Los jueves con cupos muestran un indicador (ej. 2/3 en verde; 3/3 en rojo cuando el día está lleno). Debajo ves la lista agendada.' },
-          { n: 3, label: 'Selector rápido, Reloj y Lugar', desc: 'Elige al tesista ya registrado para autorellenar todo; selecciona Modalidad, Horario con el reloj analógico interactivo (ej. 11:00 a.m.) y Lugar (Auditorio / Aula II-6 / II-4).' },
-          { n: 4, label: 'Guardar y Preparar Flyer →', desc: 'Guarda la fecha en la nube, genera al instante el flyer oficial y salta al paso 2 con los correos de los jurados ya marcados.' }
+          { n: 1, label: 'Ventana independiente con campos opcionales', desc: 'Permite ingresar los Nombres del ingeniero (se formatea automáticamente en Mayúsculas y Minúsculas, ej. Ms. Juan Pérez López).' },
+          { n: 2, label: 'Correo electrónico (opcional)', desc: 'Selector rápido predefinido con @unitru.edu.pe, @gmail.com, @hotmail.com, @outlook.com u Otro.' },
+          { n: 3, label: 'Celular +51 (opcional)', desc: 'Guarda opcionalmente el celular de 9 dígitos del docente junto a su ficha en el directorio.' },
+          { n: 4, label: 'Guardar y usar', desc: 'Guarda al docente permanentemente en la nube y lo selecciona de inmediato en el campo desde donde lo agregaste.' }
         ],
-        keywords: 'calendario jueves agendar cupos auditorio aula horario'
+        keywords: 'nuevo ingeniero docente jurado asesor modal ventana correo celular opcional'
       },
       {
         id: 'paso-7',
         num: '07',
-        cat: 'envios',
-        shortTitle: 'Flyer Invitación',
-        title: '2. Flyer y Correos: Flyer de Invitación, Reprogramación y Suficiencia',
-        summary: 'Arma automáticamente la imagen oficial en HD lista para descargar, adjuntar al correo o publicar directo en Facebook sin texto.',
-        img: 'manual_07_flyer_invitacion.png',
+        cat: 'operacion',
+        shortTitle: 'Agenda Jueves',
+        title: '1. Agenda Jueves: Hora Perú, Anti-Cruces, Reloj y Auto-purga a 30 Días',
+        summary: 'Abre automáticamente en el mes actual de Perú (Trujillo), muestra primero las reservas más recientes y protege contra cruces de ambiente, hora o jurado simultáneo.',
+        img: 'manual_06_agenda_jueves.png',
         boxes: [
-          { n: 1, label: 'Lista desplegable "Preparar Jueves" + Tuerca ⚙️', desc: 'Elige cualquier tesista programado desde el menú desplegable ordenado por fecha para recargar su flyer y destinatarios. La tuerca ⚙️ abre Correo, WhatsApp y Facebook.' },
-          { n: 2, label: 'Modos y Ajustes rápidos', desc: 'Cambia entre "Invitación Normal", "Reprogramación", "Agradecimiento (Facebook)", "Auditorio / Aula II-6" y "Editar Director / Fecha".' },
-          { n: 3, label: 'Vista previa oficial HD', desc: 'El banner azul cambia automáticamente a SUFICIENCIA PROFESIONAL si corresponde. Título y Bachiller en MAYÚSCULAS; Jurados y Asesor en Mayúsculas y Minúsculas.' },
-          { n: 4, label: 'Descargar o Publicar en Facebook', desc: 'Descarga la imagen PNG o súbela directo a la Página de Facebook de la Escuela (solo imagen, sin texto).' }
+          { n: 1, label: 'Sub-pestañas del flujo', desc: 'Trabaja en orden: primero "1. Agenda Jueves" y luego "2. Flyer y Correos".' },
+          { n: 2, label: 'Calendario Perú + Lista más reciente arriba + Auto-purga 30 días', desc: 'Muestra el mes actual y próximo jueves. Las reservas más nuevas salen arriba para evitar scroll, y las pasadas se auto-purgan a los 30 días (el historial completo queda en Tesistas).' },
+          { n: 3, label: 'Reloj Analógico Interactivo y Anti-Cruces', desc: 'Elige hora y minutos en el reloj visual. Al guardar, el sistema bloquea automáticamente si otro tesista ocupa el mismo ambiente a la misma hora o si un jurado/asesor tiene cruce simultáneo.' },
+          { n: 4, label: 'Guardar y Preparar Flyer →', desc: 'Guarda la fecha en la nube, genera al instante el flyer oficial y salta al paso 2 con los correos de los jurados ya marcados.' }
         ],
-        keywords: 'flyer invitacion reprogramacion suficiencia director facebook descargar'
+        keywords: 'calendario jueves agendar cupos auditorio aula horario reloj cruces autopurga 30 dias peru'
       },
       {
         id: 'paso-8',
         num: '08',
         cat: 'envios',
-        shortTitle: 'Flyer Agradecimiento',
-        title: 'Flyer de Agradecimiento (Exclusivo para Facebook tras Aprobar)',
-        summary: 'Cuando el tesista aprueba su sustentación, sube la foto tomada al jurado y bachiller y encuádrala moviéndola directo dentro del círculo.',
-        img: 'manual_08_flyer_agradecimiento.png',
+        shortTitle: 'Flyer Invitación',
+        title: '2. Flyer y Correos: Invitación, Auditorio / Aula Desplegable y Sincronización',
+        summary: 'Arma la imagen oficial en HD. Si cambias Auditorio, Aula, Día u Hora desde aquí, también se actualiza automáticamente en la Agenda.',
+        img: 'manual_07_flyer_invitacion.png',
         boxes: [
-          { n: 1, label: 'Modo Agradecimiento (Facebook)', desc: 'Activa esta plantilla de felicitación (en este modo el envío por correo se oculta porque es solo para Facebook).' },
-          { n: 2, label: 'Subir foto + Género + Modalidad (1 o 2 birretes)', desc: 'Pulsa la flecha (o arrastra/pega con Ctrl+V). Elige Ella / Él y Tesis / Suficiencia Prof. Si son 2 tesistas, el sistema coloca automáticamente 2 birretes.' },
-          { n: 3, label: 'Encuadre interactivo en vivo', desc: 'Arrastra la foto con el mouse directamente sobre el círculo azul para centrar bien a las personas sin que nadie quede cortado.' },
-          { n: 4, label: 'Zoom y Restablecer', desc: 'Acerca/aleja con la barra (o rueda del mouse) y restablece el encuadre en 1 clic antes de pulsar Publicar en Facebook.' }
+          { n: 1, label: 'Lista desplegable "Preparar Jueves" + Tuerca ⚙️', desc: 'Elige cualquier tesista programado desde el menú desplegable (más recientes primero) para recargar su flyer y correos. La tuerca ⚙️ abre Correo, WhatsApp y Facebook.' },
+          { n: 2, label: 'Modos + Auditorio / Aula ▾ sincronizado', desc: 'Cambia entre Invitación Normal, Reprogramación, Agradecimiento, "Auditorio" o el desplegable "Aula ▾" (Aula II-6 / Aula II-4). Todo cambio aquí actualiza también la Agenda.' },
+          { n: 3, label: 'Vista previa oficial HD', desc: 'El banner azul cambia automáticamente a SUFICIENCIA PROFESIONAL si corresponde. Título y Bachiller en MAYÚSCULAS; Jurados y Asesor en Mayúsculas y Minúsculas.' },
+          { n: 4, label: 'Descargar o Publicar en Facebook', desc: 'Descarga la imagen PNG o súbela directo a la Página de Facebook de la Escuela (solo imagen, sin texto).' }
         ],
-        keywords: 'agradecimiento felicitacion foto circular encuadre ctrl+v facebook'
+        keywords: 'flyer invitacion reprogramacion suficiencia director facebook descargar auditorio aula desplegable sincronizar'
       },
       {
         id: 'paso-9',
         num: '09',
         cat: 'envios',
-        shortTitle: 'Correos y WhatsApp',
-        title: 'Envío de Correos Oficiales (Jurados / Tesistas), PDF Fijo y WhatsApp',
-        summary: 'Plantillas oficiales pre-redactadas que se adaptan automáticamente al nombre del tesista, jurados, fecha, lugar y modalidad.',
-        img: 'manual_09_correos_whatsapp.png',
+        shortTitle: 'Flyer Agradecimiento',
+        title: 'Flyer de Agradecimiento (Género Automático Él/Ella y 1 o 2 Birretes)',
+        summary: 'Tras aprobar la sustentación, el sistema detecta automáticamente "DEL BACHILLER" / "DE LA BACHILLER" (o "DE LOS / DE LAS BACHILLERES" en pareja) y coloca 1 o 2 birretes.',
+        img: 'manual_08_flyer_agradecimiento.png',
         boxes: [
-          { n: 1, label: 'WhatsApp Docentes', desc: 'Copia o abre directo en WhatsApp Web / Aplicación el comunicado oficial listo para pegar en el grupo de docentes.' },
-          { n: 2, label: 'Plantilla Jurados vs Tesista(s)', desc: 'Pulsa "Correo a Jurados" (marca solos a los jurados/asesor y desmarca tesistas) o "Correo a Tesista(s)" (marca al alumno/pareja con recomendaciones de terno, empastados y 1h antes).' },
-          { n: 3, label: 'Adjuntos y PDF Fijo de Colación', desc: 'Arriba en el clip 📎 adjuntas archivos extra (máx. 6); abajo con el check [✓] adjuntas el PDF oficial "Procedimiento de Colación Ordinaria – Título" cuando le escribas al tesista.' },
-          { n: 4, label: 'Enviar Ahora', desc: 'Envía el correo directamente desde la cuenta @unitru.edu.pe vinculada, incrustando el flyer y los adjuntos elegidos.' },
-          { n: 5, label: 'Lista de Correos del Jurado (26)', desc: 'Sincronizada automáticamente. Permite editar cualquier correo o nombre con el lápiz ✏️ o añadir un ingeniero rápido con "+".' }
+          { n: 1, label: 'Modo Agradecimiento (Facebook)', desc: 'Activa la plantilla de felicitación oficial (exclusiva para publicar en Facebook).' },
+          { n: 2, label: 'Género limpio (Él / Ella o Los / Las)', desc: 'Se marca automáticamente según el nombre del tesista, y puedes ajustarlo en 1 clic si hubiera un nombre poco común.' },
+          { n: 3, label: 'Subir, arrastrar o pegar foto (Ctrl+V)', desc: 'Sube la foto del jurado y tesista(s); luego arrástrala con el mouse directo dentro del círculo azul para encuadrarla.' },
+          { n: 4, label: 'Vista previa HD con concordancia exacta', desc: 'Adapta tanto "DEL BACHILLER / DE LA BACHILLER" como la frase final ("LO HA TRAÍDO... RECIBIRLO" / "LA HA TRAÍDO... RECIBIRLA") y pone 2 birretes cuando es pareja.' }
         ],
-        keywords: 'correo gmail enviar jurados tesistas whatsapp colacion pdf adjuntar clip'
+        keywords: 'agradecimiento felicitacion foto circular encuadre ctrl+v facebook genero el ella birretes'
       },
       {
         id: 'paso-10',
         num: '10',
+        cat: 'envios',
+        shortTitle: 'Correos y WhatsApp',
+        title: 'Envío de Correos Oficiales, Medidor de Peso (3 MB), PDF Fijo y WhatsApp',
+        summary: 'Plantillas oficiales con concordancia automática (del/de la Bachiller), lista limpia de tesistas del flyer activo, medidor de peso al adjuntar y tacho individual en el historial.',
+        img: 'manual_09_correos_whatsapp.png',
+        boxes: [
+          { n: 1, label: 'Plantilla Jurados vs Tesista(s) + WhatsApp', desc: 'Alterna entre "Correo a Jurados" y "Correo a Tesista(s)". Arriba tienes los botones para copiar o abrir directo WhatsApp Docentes.' },
+          { n: 2, label: 'Adjuntar archivos + Medidor de peso (3 MB máx.)', desc: 'Pulsa el clip 📎 para adjuntar documentos (máx. 6). Cuando adjuntas archivos aparece automáticamente una barra de peso (hasta 3.0 MB) para asegurar envíos sin errores.' },
+          { n: 3, label: 'PDF Fijo de Colación', desc: 'Marca la casilla [✓] cuando escribas al tesista para adjuntar en 1 clic el PDF oficial "Procedimiento de Colación Ordinaria – Título" (537 KB).' },
+          { n: 4, label: 'Correos de Tesistas del Flyer + Edición rápida', desc: 'Muestra solo al tesista (o pareja) del flyer activo con botón + / ✏️ para agregar o editar su correo con dominio predefinido (@unitru.edu.pe / @gmail.com).' },
+          { n: 5, label: 'Enviar Ahora e Historial con tacho individual', desc: 'Envía directo desde el @unitru.edu.pe vinculado y registra fecha/hora exacta de Perú; cada envío reciente tiene su propio tachito 🗑️ para borrarlo (con Ctrl+Z).' }
+        ],
+        keywords: 'correo gmail enviar jurados tesistas whatsapp colacion pdf adjuntar clip peso 3mb tacho historial'
+      },
+      {
+        id: 'paso-11',
+        num: '11',
         cat: 'config',
         shortTitle: 'Configurar APIs ⚙️',
         title: 'Configuración Inicial (1 Sola Vez): Correo Google, WhatsApp y Facebook',
         summary: 'Se abre desde la tuerca ⚙️ en la barra azul de "Preparar Jueves en 1 Clic". Una vez conectado, queda guardado permanentemente en la nube.',
         img: 'manual_10_config_correo_fb.png',
         boxes: [
-          { n: 1, label: 'Autorizar mi @unitru.edu.pe (1 clic)', desc: 'Conecta el Gmail institucional de Secretaría (ej. industrial@unitru.edu.pe o cchau@unitru.edu.pe) sin guardar contraseñas.' },
+          { n: 1, label: 'Autorizar mi @unitru.edu.pe (1 clic)', desc: 'Conecta el Gmail institucional de Secretaría (ej. industrial@unitru.edu.pe) sin contraseñas. Si algún permiso caduca, aparece el botón "Reconectar mi @unitru.edu.pe (1 clic)".' },
           { n: 2, label: 'WhatsApp de Atención al Tesista', desc: 'Opcional: coloca el número donde los alumnos escriben en el Asistente de Dudas.' },
           { n: 3, label: 'Conectar Página de Facebook (1 clic)', desc: 'Vincula la página oficial de la Escuela de Ingeniería Industrial UNT en 1 clic (token permanente) para publicar flyers directo.' }
         ],
-        keywords: 'configuracion api google oauth gmail facebook page token whatsapp'
+        keywords: 'configuracion api google oauth gmail facebook page token whatsapp reconectar'
       },
       {
-        id: 'paso-11',
-        num: '11',
+        id: 'paso-12',
+        num: '12',
         cat: 'config',
         shortTitle: 'Cuenta y Seguridad',
         title: 'Cuenta y Seguridad de Secretaría (Contraseña, Recuperación y Equipo)',
@@ -407,8 +423,8 @@
         keywords: 'cuenta seguridad contraseña recuperacion equipo asistente'
       },
       {
-        id: 'paso-12',
-        num: '12',
+        id: 'paso-13',
+        num: '13',
         cat: 'alumnos',
         shortTitle: 'Guías y FAQ',
         title: 'Editor en Vivo de "Guías y FAQ" (Pasos del Trámite y Preguntas Frecuentes)',
@@ -463,7 +479,7 @@
 
     function renderFlowButtons() {
       const container = document.getElementById('flowButtons');
-      const flowIds = ['paso-1', 'paso-3', 'paso-4', 'paso-5', 'paso-6', 'paso-7', 'paso-8', 'paso-9'];
+      const flowIds = ['paso-3', 'paso-4', 'paso-5', 'paso-6', 'paso-7', 'paso-8', 'paso-9', 'paso-10'];
       container.innerHTML = flowIds.map((id) => {
         const s = STEPS.find((x) => x.id === id);
         return `
@@ -488,7 +504,7 @@
       if (filtered.length === 0) {
         container.innerHTML = `
           <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-8 text-center text-sm text-[var(--muted-foreground)]">
-            No se encontraron pasos para "<strong>${q}</strong>". Prueba con otra palabra o selecciona "Todos (12)".
+            No se encontraron pasos para "<strong>${q}</strong>". Prueba con otra palabra o selecciona "Todos (13)".
           </div>
         `;
         return;
