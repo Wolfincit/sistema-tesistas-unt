@@ -2015,7 +2015,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
       existenteIdx >= 0
         ? sustentaciones.map((s, i) => (i === existenteIdx ? registro : s))
         : [...sustentaciones, registro]
-    ).sort((a, b) => a.fecha.localeCompare(b.fecha));
+    ).sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.id || '').localeCompare(a.id || ''));
 
     setSustentaciones(nuevas);
     setCalSustEditId(registro.id);
@@ -4837,9 +4837,11 @@ export const SecretariaLogisticsPage: React.FC = () => {
               })}
             </div>
 
-            {/* Jueves Agendados */}
+            {/* Jueves Agendados (más recientes primero) */}
             <div className="space-y-1.5 pt-2 border-t border-slate-100 max-h-56 overflow-y-auto">
-              {sustentaciones.map((s) => (
+              {[...sustentaciones]
+                .sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.id || '').localeCompare(a.id || ''))
+                .map((s) => (
                 <div
                   key={s.id}
                   onClick={() => seleccionarFechaCalendario(s.fecha, s.id)}
