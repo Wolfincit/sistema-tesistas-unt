@@ -35,6 +35,15 @@ import { detectarGeneroPorNombre } from '../utils/genderDetector';
 import { SecretariaHoyTab } from '../components/secretaria/SecretariaHoyTab';
 import { IngenieroCombobox } from '../components/secretaria/IngenieroCombobox';
 import { HorarioVisualPicker } from '../components/secretaria/HorarioVisualPicker';
+import { EmailDomainInput } from '../components/secretaria/EmailDomainInput';
+import {
+  obtenerPartesFechaPeru,
+  obtenerHoyPeruIso,
+  obtenerProximoJuevesPeruIso,
+  obtenerFechaHoraPeruLabel,
+  normalizarClaveHorario,
+  esCorreoValidoEstricto
+} from '../utils/peruDateUtils';
 import { InstruccionesSustentacionPage } from './InstruccionesSustentacionPage';
 import { PreguntasFrecuentesPage } from './PreguntasFrecuentesPage';
 import { useApp } from '../context/AppContext';
@@ -249,6 +258,26 @@ export const SecretariaLogisticsPage: React.FC = () => {
       setConfigColacion(logisticaSecretariaService.getConfigColacion());
     }
   }, [cargando]);
+
+  // Monitoreo de sincronización en nube (evita guardados silenciosos fallidos)
+  const [cloudSyncError, setCloudSyncError] = useState<string>('');
+  useEffect(() => {
+    const onSyncErr = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ collectionName?: string; error?: string }>).detail;
+      setCloudSyncError(
+        detail?.error || 'No se pudo guardar en la nube. Verifica tu conexión a internet.'
+      );
+    };
+    const onSyncOk = () => {
+      setCloudSyncError('');
+    };
+    window.addEventListener('unt-cloud-sync-error', onSyncErr);
+    window.addEventListener('unt-cloud-sync-ok', onSyncOk);
+    return () => {
+      window.removeEventListener('unt-cloud-sync-error', onSyncErr);
+      window.removeEventListener('unt-cloud-sync-ok', onSyncOk);
+    };
+  }, []);
 
   // Correo institucional pre-vinculado de la Srta. Celia (@unitru.edu.pe)
   const [emailStatus, setEmailStatus] = useState<EmailConfigStatus>({
@@ -1132,8 +1161,13 @@ export const SecretariaLogisticsPage: React.FC = () => {
     const candidatos = inputCorreoManual
       .split(/[,;\s]+/)
       .map((c) => c.trim().toLowerCase())
-      .filter((c) => c.includes('@') && c.includes('.'));
-    if (candidatos.length === 0) return;
+      .filter((c) => esCorreoValidoEstricto(c));
+    if (candidatos.length === 0) {
+      if (inputCorreoManual.trim()) {
+        agregarToast('warning', 'Correo inválido', 'Verifica el formato (sin espacios ni dobles puntos).');
+      }
+      return;
+    }
     setCorreosManuales((prev) => Array.from(new Set([...prev, ...candidatos])));
     setInputCorreoManual('');
   };
@@ -1399,6 +1433,129 @@ export const SecretariaLogisticsPage: React.FC = () => {
     }
   };
 
+  const AULAS_DISPONIBLES = ['Aula II-6', 'Aula II-4'] as const;
+
+  const sincronizarCambioFlyerConAgenda = async (
+    baseDatos: FlyerSustentacionInput,
+    parcial: { lugar?: string; fechaJueves?: string; horario?: string },
+    actualizarTextos = true
+  ) => {
+    const actualizado: FlyerSustentacionInput = { ...baseDatos, ...parcial };
+    await regenerarFlyerDesdeDatos(actualizado, actualizarTextos);
+
+    const claveActiva = normalizarClaveNombre(actualizado.tesistaNombre);
+    const idxSust = sustentaciones.findIndex(
+      (s) =>
+        (Boolean(tesistaDespachoActivoId) && s.tesistaId === tesistaDespachoActivoId) ||
+        (Boolean(claveActiva) && normalizarClaveNombre(s.tesistaNombre) === claveActiva)
+    );
+    if (idxSust >= 0) {
+      const prevSust = sustentaciones[idxSust];
+      const sustActualizada: SustentacionJuevesItem = {
+        ...prevSust,
+        ...(parcial.lugar !== undefined ? { aulaOAuditorio: parcial.lugar } : {}),
+        ...(parcial.fechaJueves !== undefined ? { fecha: parcial.fechaJueves } : {}),
+        ...(parcial.horario !== undefined ? { horario: parcial.horario } : {})
+      };
+      const nuevasSust = sustentaciones.map((s, i) => (i === idxSust ? sustActualizada : s));
+      setSustentaciones(nuevasSust);
+      await logisticaSecretariaService.saveSustentacionesJueves(nuevasSust);
+
+      // Si esa misma reserva está abierta en el formulario de Agenda, reflejarla
+      if (calSustEditId === prevSust.id) {
+        if (parcial.lugar !== undefined) setCalLugar(parcial.lugar);
+        if (parcial.fechaJueves !== undefined) setFechaJuevesActiva(parcial.fechaJueves);
+        if (parcial.horario !== undefined) setCalHorario(parcial.horario);
+      }
+    }
+
+    if (parcial.fechaJueves) {
+      const idxSeg = seguimientos.findIndex(
+        (s) =>
+          (Boolean(tesistaDespachoActivoId) && s.id === tesistaDespachoActivoId) ||
+          (Boolean(claveActiva) && normalizarClaveNombre(s.tesistaNombre) === claveActiva)
+      );
+      if (idxSeg >= 0 && seguimientos[idxSeg].fechaSustentacionProgramada !== parcial.fechaJueves) {
+        const segActualizados = seguimientos.map((s, i) =>
+          i === idxSeg ? { ...s, fechaSustentacionProgramada: parcial.fechaJueves } : s
+        );
+        setSeguimientos(segActualizados);
+        await logisticaSecretariaService.saveSeguimientos(segActualizados);
+      }
+    }
+  };
+
+  const handleExportarPadronExcel = () => {
+    const escaparCelda = (val: unknown) => {
+      const str = String(val ?? '').replace(/\r?\n/g, ' ').trim();
+      return `"${str.replace(/"/g, '""')}"`;
+    };
+    const encabezados = [
+      'N.°',
+      'Tesista 1',
+      'Género 1',
+      'Celular 1',
+      'Correo 1',
+      'Tesista 2',
+      'Género 2',
+      'Celular 2',
+      'Correo 2',
+      'Modalidad',
+      'Título de Tesis / Trabajo',
+      'Jurado 1',
+      'Jurado 2',
+      'Jurado 3',
+      'Asesor',
+      'Fecha Sustentación',
+      'Resultado Tesista 1',
+      'Resultado Tesista 2',
+      'Apuntes'
+    ];
+    const filas = seguimientos.map((s, idx) => [
+      idx + 1,
+      s.tesistaNombre,
+      (s.tesistaGenero || detectarGeneroPorNombre(s.tesistaNombre)) === 'femenino' ? 'Ella' : 'Él',
+      s.tesistaTelefono ? formatearCelularPeru(s.tesistaTelefono) : '',
+      s.tesistaCorreo || '',
+      s.tesista2Nombre || '',
+      s.tesista2Nombre
+        ? (s.tesista2Genero || detectarGeneroPorNombre(s.tesista2Nombre)) === 'femenino'
+          ? 'Ella'
+          : 'Él'
+        : '',
+      s.tesista2Telefono ? formatearCelularPeru(s.tesista2Telefono) : '',
+      s.tesista2Correo || '',
+      s.modalidadTrabajo === 'suficiencia' ? 'Suficiencia Profesional' : 'Trabajo de Tesis',
+      s.tituloTesis,
+      s.juradoPresidente,
+      s.juradoSecretario,
+      s.juradoVocal,
+      s.asesor,
+      s.fechaSustentacionProgramada || '',
+      s.resultadoTesista1 || 'pendiente',
+      s.tesista2Nombre ? s.resultadoTesista2 || 'pendiente' : '',
+      s.notasSecretaria || ''
+    ]);
+
+    const contenidoCsv =
+      '\uFEFF' +
+      [encabezados, ...filas].map((fila) => fila.map(escaparCelda).join(';')).join('\r\n');
+    const blob = new Blob([contenidoCsv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Padron_Tesistas_UNT_Industrial_${obtenerHoyPeruIso()}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    agregarToast(
+      'success',
+      'Padrón exportado para Excel',
+      `Se descargaron ${seguimientos.length} registros con formato listo para Microsoft Excel.`
+    );
+  };
+
   const prepararDespachoParaTesistaYJurado = async (
     seg: SeguimientoTesisItem,
     fechaJueves?: string,
@@ -1406,7 +1563,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
     lugarJueves?: string,
     tipoFlyer: TipoFlyerInvitacion = 'normal'
   ) => {
-    const fechaStr = fechaJueves || seg.fechaSustentacionProgramada || '2026-11-26';
+    const fechaStr = fechaJueves || seg.fechaSustentacionProgramada || obtenerProximoJuevesPeruIso();
     const horarioStr = horarioJueves || '11:00 a.m.';
     const lugarStr = lugarJueves || 'Auditorio de la Escuela de Ingeniería Industrial';
     const modSeg: ModalidadTrabajoId = seg.modalidadTrabajo || 'tesis';
@@ -1461,19 +1618,19 @@ export const SecretariaLogisticsPage: React.FC = () => {
     const manualesTyped = inputCorreoManual
       .split(/[,;\s]+/)
       .map((c) => c.trim().toLowerCase())
-      .filter((c) => c.includes('@') && c.includes('.'));
+      .filter((c) => esCorreoValidoEstricto(c));
     const listaTesistasFinal = Array.from(
       new Set([
         ...tesistasChecks,
-        ...(extraTesista.includes('@') ? [extraTesista] : []),
-        ...correosManuales,
+        ...(esCorreoValidoEstricto(extraTesista) ? [extraTesista] : []),
+        ...correosManuales.filter((c) => esCorreoValidoEstricto(c)),
         ...manualesTyped
       ])
     );
     const listaJuradoFinal = Array.from(
       new Set([
         ...juradoChecks,
-        ...(extraIng.includes('@') ? [extraIng] : [])
+        ...(esCorreoValidoEstricto(extraIng) ? [extraIng] : [])
       ])
     );
     const todosDestinatarios = Array.from(new Set([...listaTesistasFinal, ...listaJuradoFinal]));
@@ -1521,8 +1678,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
         .filter((j) => listaJuradoFinal.includes(j.correo.toLowerCase()))
         .map((j) => ({ nombre: j.nombre, correo: j.correo }));
 
-      const now = new Date();
-      const fechaHora = `${now.toISOString().slice(0, 10)} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const fechaHora = obtenerFechaHoraPeruLabel();
 
       const nuevoMsg: DespachoChatAnuncioItem = {
         id: `desp-${Date.now()}`,
@@ -1600,12 +1756,15 @@ export const SecretariaLogisticsPage: React.FC = () => {
   };
 
   // =========================================================
-  // 3. CALENDARIO COMPACTO (HASTA 3 SUSTENTACIONES POR DÍA)
+  // 3. CALENDARIO COMPACTO (HASTA 3 SUSTENTACIONES POR DÍA — HORA PERÚ)
   // =========================================================
   const MAX_SUSTENTACIONES_POR_DIA = 3;
-  const [mesCalendario, setMesCalendario] = useState<number>(10);
-  const [anioCalendario, setAnioCalendario] = useState<number>(2026);
-  const [fechaJuevesActiva, setFechaJuevesActiva] = useState<string>('2026-11-26');
+  const hoyPeruInicial = useMemo(() => obtenerPartesFechaPeru(), []);
+  const [mesCalendario, setMesCalendario] = useState<number>(() => hoyPeruInicial.mes - 1);
+  const [anioCalendario, setAnioCalendario] = useState<number>(() => hoyPeruInicial.anio);
+  const [fechaJuevesActiva, setFechaJuevesActiva] = useState<string>(() =>
+    obtenerProximoJuevesPeruIso()
+  );
   const [calSustEditId, setCalSustEditId] = useState<string>('');
 
   const [calTesistaId, setCalTesistaId] = useState<string>('');
@@ -1762,6 +1921,51 @@ export const SecretariaLogisticsPage: React.FC = () => {
         `El ${fechaJuevesActiva} ya tiene ${MAX_SUSTENTACIONES_POR_DIA} sustentaciones agendadas. Elige otra fecha o edita una existente.`
       );
       return false;
+    }
+
+    // Validación de cruce real: mismo ambiente a la misma hora
+    const claveHoraNueva = normalizarClaveHorario(calHorario || '11:00 a.m.');
+    const claveLugarNuevo = normalizarClaveNombre(
+      calLugar.trim() || 'Auditorio de la Escuela de Ingeniería Industrial'
+    );
+    const choqueAmbiente = delDiaActual.find(
+      (s) =>
+        normalizarClaveHorario(s.horario || '11:00 a.m.') === claveHoraNueva &&
+        normalizarClaveNombre(s.aulaOAuditorio || 'Auditorio de la Escuela de Ingeniería Industrial') ===
+          claveLugarNuevo
+    );
+    if (choqueAmbiente) {
+      agregarToast(
+        'warning',
+        'Cruce de ambiente y hora',
+        `${calLugar.trim() || 'Auditorio'} ya está ocupado a las ${calHorario || '11:00 a.m.'} por ${choqueAmbiente.tesistaNombre}. Cambia el aula o la hora.`
+      );
+      return false;
+    }
+
+    // Validación de cruce de jurado/asesor simultáneo a la misma hora
+    const docentesNuevos = [presFmt, secFmt, vocFmt, asesorFmt].filter(Boolean);
+    const mismaHoraOtras = delDiaActual.filter(
+      (s) => normalizarClaveHorario(s.horario || '11:00 a.m.') === claveHoraNueva
+    );
+    for (const otra of mismaHoraOtras) {
+      const docentesOtra = [
+        otra.juradoPresidente,
+        otra.juradoSecretario,
+        otra.juradoVocal,
+        otra.asesor
+      ].filter(Boolean);
+      const repetido = docentesNuevos.find((dn) =>
+        docentesOtra.some((do_) => coincideDocente(dn, do_))
+      );
+      if (repetido) {
+        agregarToast(
+          'warning',
+          'Cruce de docente a la misma hora',
+          `${repetido} ya está programado el ${fechaJuevesActiva} a las ${calHorario || '11:00 a.m.'} con ${otra.tesistaNombre}. Ajusta la hora para evitar cruces.`
+        );
+        return false;
+      }
     }
 
     const registro: SustentacionJuevesItem = {
@@ -1959,6 +2163,24 @@ export const SecretariaLogisticsPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
+      {cloudSyncError && (
+        <div className="p-3 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 text-xs flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>
+              <strong>Sin respaldo en la nube:</strong> {cloudSyncError} Tus cambios siguen en este navegador.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCloudSyncError('')}
+            className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-[11px] font-bold cursor-pointer"
+          >
+            Entendido
+          </button>
+        </div>
+      )}
+
       {/* Navegación Limpia: 4 Apartados Esenciales */}
       <div className="bg-white rounded-2xl border border-slate-200/90 p-2.5 shadow-sm space-y-2.5">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -2592,6 +2814,23 @@ export const SecretariaLogisticsPage: React.FC = () => {
               </table>
             </div>
           </div>
+
+          {/* Pie discreto del padrón: Exportar a Excel */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <span className="text-[11px] text-slate-400">
+              Total registrado en el padrón: <strong className="text-slate-600">{seguimientos.length}</strong>{' '}
+              {seguimientos.length === 1 ? 'expediente' : 'expedientes'}
+            </span>
+            <button
+              type="button"
+              onClick={handleExportarPadronExcel}
+              disabled={seguimientos.length === 0}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 disabled:opacity-40 text-emerald-900 border border-emerald-200 text-xs font-bold cursor-pointer transition-colors"
+            >
+              <Download className="w-3.5 h-3.5 text-emerald-700" />
+              <span>Exportar padrón a Excel</span>
+            </button>
+          </div>
         </div>
       )}
 
@@ -2851,11 +3090,9 @@ export const SecretariaLogisticsPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() =>
-                                regenerarFlyerDesdeDatos(
-                                  {
-                                    ...flyerDatosActivos,
-                                    lugar: 'Auditorio de la Escuela de Ingeniería Industrial'
-                                  },
+                                sincronizarCambioFlyerConAgenda(
+                                  flyerDatosActivos,
+                                  { lugar: 'Auditorio de la Escuela de Ingeniería Industrial' },
                                   true
                                 )
                               }
@@ -2867,19 +3104,34 @@ export const SecretariaLogisticsPage: React.FC = () => {
                             >
                               Auditorio
                             </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                regenerarFlyerDesdeDatos({ ...flyerDatosActivos, lugar: 'Aula II-6' }, true)
+                            <select
+                              aria-label="Seleccionar aula"
+                              value={
+                                AULAS_DISPONIBLES.includes(flyerDatosActivos.lugar as any)
+                                  ? flyerDatosActivos.lugar
+                                  : ''
                               }
-                              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer border ${
-                                flyerDatosActivos.lugar === 'Aula II-6'
+                              onChange={(e) => {
+                                if (!e.target.value) return;
+                                sincronizarCambioFlyerConAgenda(
+                                  flyerDatosActivos,
+                                  { lugar: e.target.value },
+                                  true
+                                );
+                              }}
+                              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer border focus:outline-hidden ${
+                                AULAS_DISPONIBLES.includes(flyerDatosActivos.lugar as any)
                                   ? 'bg-blue-50 border-blue-300 text-[#082F64]'
                                   : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
                               }`}
                             >
-                              Aula II-6
-                            </button>
+                              <option value="">Aula ▾</option>
+                              {AULAS_DISPONIBLES.map((aula) => (
+                                <option key={aula} value={aula}>
+                                  {aula}
+                                </option>
+                              ))}
+                            </select>
                           </>
                         )}
                       </div>
@@ -2933,93 +3185,96 @@ export const SecretariaLogisticsPage: React.FC = () => {
                             <Upload className="w-6 h-6" />
                           </button>
 
-                          {!flyerDatosActivos.segundoBachiller ? (
-                            <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-slate-200">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setGeneroBachiller('masculino');
-                                  regenerarFlyerDesdeDatos(
-                                    { ...flyerDatosActivos, tipo: 'agradecimiento', generoBachiller: 'masculino' },
-                                    false
-                                  );
-                                }}
-                                className={`px-2 py-1 rounded-md text-[10px] font-extrabold cursor-pointer ${
-                                  generoBachiller === 'masculino'
-                                    ? 'bg-[#082F64] text-white'
-                                    : 'text-slate-600 hover:bg-slate-100'
-                                }`}
-                              >
-                                Él (Del Bachiller)
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setGeneroBachiller('femenino');
-                                  regenerarFlyerDesdeDatos(
-                                    { ...flyerDatosActivos, tipo: 'agradecimiento', generoBachiller: 'femenino' },
-                                    false
-                                  );
-                                }}
-                                className={`px-2 py-1 rounded-md text-[10px] font-extrabold cursor-pointer ${
-                                  generoBachiller === 'femenino'
-                                    ? 'bg-[#082F64] text-white'
-                                    : 'text-slate-600 hover:bg-slate-100'
-                                }`}
-                              >
-                                Ella (De la Bachiller)
-                              </button>
-                            </div>
-                          ) : (
-                            <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-slate-200">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setGeneroBachiller('masculino');
-                                  setGeneroSegundoBachiller('masculino');
-                                  regenerarFlyerDesdeDatos(
-                                    {
-                                      ...flyerDatosActivos,
-                                      tipo: 'agradecimiento',
-                                      generoBachiller: 'masculino',
-                                      generoSegundoBachiller: 'masculino'
-                                    },
-                                    false
-                                  );
-                                }}
-                                className={`px-2 py-1 rounded-md text-[10px] font-extrabold cursor-pointer ${
-                                  !(generoBachiller === 'femenino' && generoSegundoBachiller === 'femenino')
-                                    ? 'bg-[#082F64] text-white'
-                                    : 'text-slate-600 hover:bg-slate-100'
-                                }`}
-                              >
-                                Los Bachilleres
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setGeneroBachiller('femenino');
-                                  setGeneroSegundoBachiller('femenino');
-                                  regenerarFlyerDesdeDatos(
-                                    {
-                                      ...flyerDatosActivos,
-                                      tipo: 'agradecimiento',
-                                      generoBachiller: 'femenino',
-                                      generoSegundoBachiller: 'femenino'
-                                    },
-                                    false
-                                  );
-                                }}
-                                className={`px-2 py-1 rounded-md text-[10px] font-extrabold cursor-pointer ${
-                                  generoBachiller === 'femenino' && generoSegundoBachiller === 'femenino'
-                                    ? 'bg-[#082F64] text-white'
-                                    : 'text-slate-600 hover:bg-slate-100'
-                                }`}
-                              >
-                                Las Bachilleres
-                              </button>
-                            </div>
-                          )}
+                          <div className="flex items-center gap-1 bg-white px-1.5 py-0.5 rounded-lg border border-slate-200">
+                            <span className="text-[10px] font-semibold text-slate-400 pr-0.5">Género:</span>
+                            {!flyerDatosActivos.segundoBachiller ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setGeneroBachiller('masculino');
+                                    regenerarFlyerDesdeDatos(
+                                      { ...flyerDatosActivos, tipo: 'agradecimiento', generoBachiller: 'masculino' },
+                                      false
+                                    );
+                                  }}
+                                  className={`px-2 py-1 rounded-md text-[10px] font-extrabold cursor-pointer ${
+                                    generoBachiller === 'masculino'
+                                      ? 'bg-[#082F64] text-white'
+                                      : 'text-slate-600 hover:bg-slate-100'
+                                  }`}
+                                >
+                                  Él
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setGeneroBachiller('femenino');
+                                    regenerarFlyerDesdeDatos(
+                                      { ...flyerDatosActivos, tipo: 'agradecimiento', generoBachiller: 'femenino' },
+                                      false
+                                    );
+                                  }}
+                                  className={`px-2 py-1 rounded-md text-[10px] font-extrabold cursor-pointer ${
+                                    generoBachiller === 'femenino'
+                                      ? 'bg-[#082F64] text-white'
+                                      : 'text-slate-600 hover:bg-slate-100'
+                                  }`}
+                                >
+                                  Ella
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setGeneroBachiller('masculino');
+                                    setGeneroSegundoBachiller('masculino');
+                                    regenerarFlyerDesdeDatos(
+                                      {
+                                        ...flyerDatosActivos,
+                                        tipo: 'agradecimiento',
+                                        generoBachiller: 'masculino',
+                                        generoSegundoBachiller: 'masculino'
+                                      },
+                                      false
+                                    );
+                                  }}
+                                  className={`px-2 py-1 rounded-md text-[10px] font-extrabold cursor-pointer ${
+                                    !(generoBachiller === 'femenino' && generoSegundoBachiller === 'femenino')
+                                      ? 'bg-[#082F64] text-white'
+                                      : 'text-slate-600 hover:bg-slate-100'
+                                  }`}
+                                >
+                                  Los
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setGeneroBachiller('femenino');
+                                    setGeneroSegundoBachiller('femenino');
+                                    regenerarFlyerDesdeDatos(
+                                      {
+                                        ...flyerDatosActivos,
+                                        tipo: 'agradecimiento',
+                                        generoBachiller: 'femenino',
+                                        generoSegundoBachiller: 'femenino'
+                                      },
+                                      false
+                                    );
+                                  }}
+                                  className={`px-2 py-1 rounded-md text-[10px] font-extrabold cursor-pointer ${
+                                    generoBachiller === 'femenino' && generoSegundoBachiller === 'femenino'
+                                      ? 'bg-[#082F64] text-white'
+                                      : 'text-slate-600 hover:bg-slate-100'
+                                  }`}
+                                >
+                                  Las
+                                </button>
+                              </>
+                            )}
+                          </div>
 
                           <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-slate-200">
                             <button
@@ -3087,8 +3342,9 @@ export const SecretariaLogisticsPage: React.FC = () => {
                               type="date"
                               value={flyerDatosActivos.fechaJueves}
                               onChange={(e) =>
-                                regenerarFlyerDesdeDatos(
-                                  { ...flyerDatosActivos, fechaJueves: e.target.value },
+                                sincronizarCambioFlyerConAgenda(
+                                  flyerDatosActivos,
+                                  { fechaJueves: e.target.value },
                                   true
                                 )
                               }
@@ -3101,8 +3357,9 @@ export const SecretariaLogisticsPage: React.FC = () => {
                               type="text"
                               value={flyerDatosActivos.horario}
                               onChange={(e) =>
-                                regenerarFlyerDesdeDatos(
-                                  { ...flyerDatosActivos, horario: e.target.value },
+                                sincronizarCambioFlyerConAgenda(
+                                  flyerDatosActivos,
+                                  { horario: e.target.value },
                                   true
                                 )
                               }
@@ -3115,8 +3372,9 @@ export const SecretariaLogisticsPage: React.FC = () => {
                               type="text"
                               value={flyerDatosActivos.lugar}
                               onChange={(e) =>
-                                regenerarFlyerDesdeDatos(
-                                  { ...flyerDatosActivos, lugar: e.target.value },
+                                sincronizarCambioFlyerConAgenda(
+                                  flyerDatosActivos,
+                                  { lugar: e.target.value },
                                   true
                                 )
                               }
@@ -3945,8 +4203,8 @@ export const SecretariaLogisticsPage: React.FC = () => {
 
                 const guardarCorreoRapido = async (segId: string, cual: 1 | 2, rawCorreo: string) => {
                   const limpio = rawCorreo.trim().toLowerCase();
-                  if (limpio && !limpio.includes('@')) {
-                    agregarToast('warning', 'Correo inválido', 'Ingresa un correo válido que incluya "@".');
+                  if (limpio && !esCorreoValidoEstricto(limpio)) {
+                    agregarToast('warning', 'Correo inválido', 'Revisa el formato del correo (sin espacios ni dobles puntos).');
                     return;
                   }
                   const segAnterior = seguimientos.find((s) => s.id === segId);
@@ -4116,28 +4374,14 @@ export const SecretariaLogisticsPage: React.FC = () => {
                               </div>
 
                               {editandoEstaFila && editCorreoTesista && (
-                                <div className="mt-2 pl-6 flex items-center gap-1.5">
-                                  <input
-                                    type="email"
-                                    autoFocus
+                                <div className="mt-2 pl-6 flex items-start gap-1.5">
+                                  <EmailDomainInput
                                     value={editCorreoTesista.correo}
-                                    onChange={(e) =>
-                                      setEditCorreoTesista({ ...editCorreoTesista, correo: e.target.value })
+                                    onChange={(fullEmail) =>
+                                      setEditCorreoTesista({ ...editCorreoTesista, correo: fullEmail })
                                     }
-                                    onKeyDown={(e) => {
-                                      if (e.key === 'Enter') {
-                                        e.preventDefault();
-                                        guardarCorreoRapido(
-                                          editCorreoTesista.segId,
-                                          editCorreoTesista.cual,
-                                          editCorreoTesista.correo
-                                        );
-                                      } else if (e.key === 'Escape') {
-                                        setEditCorreoTesista(null);
-                                      }
-                                    }}
-                                    placeholder="alumno@unitru.edu.pe"
-                                    className="flex-1 min-w-0 px-2.5 py-1 rounded-lg border border-blue-300 bg-white text-[11px] font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                                    placeholder="usuario"
+                                    className="flex-1 min-w-0"
                                   />
                                   <button
                                     type="button"
@@ -4578,6 +4822,9 @@ export const SecretariaLogisticsPage: React.FC = () => {
                 </div>
               ))}
             </div>
+            <p className="text-[10px] text-slate-400 pt-1 text-center">
+              Auto-purga a los 30 días para reservas pasadas (el historial permanece en Tesistas).
+            </p>
           </div>
 
           {/* Formulario del Día Seleccionado (hasta 3 sustentaciones el mismo día) */}
@@ -4964,7 +5211,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                     className="w-full p-2 rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 uppercase placeholder:normal-case"
                   />
                   <div className="mt-1.5 flex items-center gap-1">
-                    <span className="text-[10px] font-semibold text-slate-500 mr-0.5">Pronombre:</span>
+                    <span className="text-[10px] font-semibold text-slate-500 mr-0.5">Género:</span>
                     <button
                       type="button"
                       onClick={() => {
@@ -4977,7 +5224,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                           : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                       }`}
                     >
-                      Él (El Bachiller)
+                      Él
                     </button>
                     <button
                       type="button"
@@ -4991,7 +5238,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                           : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                       }`}
                     >
-                      Ella (La Bachiller)
+                      Ella
                     </button>
                   </div>
                 </div>
@@ -5018,12 +5265,10 @@ export const SecretariaLogisticsPage: React.FC = () => {
                   <label className="block font-bold text-slate-700 mb-1">
                     Correo <span className="text-[10px] font-normal text-slate-400">(opcional)</span>:
                   </label>
-                  <input
-                    type="email"
+                  <EmailDomainInput
                     value={formCorreo}
-                    onChange={(e) => setFormCorreo(e.target.value)}
-                    placeholder="alumno@unitru.edu.pe"
-                    className="w-full p-2 rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 font-mono"
+                    onChange={setFormCorreo}
+                    placeholder="usuario"
                   />
                 </div>
               </div>
@@ -5071,7 +5316,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                       className="w-full p-2 rounded-xl border border-sky-200 bg-white text-slate-900 placeholder:text-slate-400 uppercase placeholder:normal-case"
                     />
                     <div className="mt-1.5 flex items-center gap-1">
-                      <span className="text-[10px] font-semibold text-sky-900/70 mr-0.5">Pronombre:</span>
+                      <span className="text-[10px] font-semibold text-sky-900/70 mr-0.5">Género:</span>
                       <button
                         type="button"
                         onClick={() => {
@@ -5121,12 +5366,11 @@ export const SecretariaLogisticsPage: React.FC = () => {
                   </div>
                   <div>
                     <label className="block font-bold text-sky-950 mb-1">Correo Tesista 2:</label>
-                    <input
-                      type="email"
+                    <EmailDomainInput
                       value={formCorreo2}
-                      onChange={(e) => setFormCorreo2(e.target.value)}
-                      placeholder="tesista2@unitru.edu.pe"
-                      className="w-full p-2 rounded-xl border border-sky-200 bg-white text-slate-900 placeholder:text-slate-400 font-mono"
+                      onChange={setFormCorreo2}
+                      placeholder="usuario"
+                      accent="sky"
                     />
                   </div>
                 </div>

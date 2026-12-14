@@ -108,15 +108,34 @@ export const driveApiService = {
     }
   },
 
-  async saveCollection(collectionName: string, data: any): Promise<void> {
+  async saveCollection(collectionName: string, data: any): Promise<{ ok: boolean; error?: string }> {
     try {
-      await fetch(`/api/db/collection/${encodeURIComponent(collectionName)}`, {
+      const res = await fetch(`/api/db/collection/${encodeURIComponent(collectionName)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ data })
       });
-    } catch {
-      // Silencioso si el navegador está sin conexión; localStorage mantiene respaldo
+      if (!res.ok) {
+        let msg = `Error HTTP ${res.status} al sincronizar con la nube.`;
+        try {
+          const body = await res.json();
+          if (body?.error) msg = String(body.error);
+        } catch {}
+        window.dispatchEvent(
+          new CustomEvent('unt-cloud-sync-error', { detail: { collectionName, error: msg } })
+        );
+        return { ok: false, error: msg };
+      }
+      window.dispatchEvent(
+        new CustomEvent('unt-cloud-sync-ok', { detail: { collectionName } })
+      );
+      return { ok: true };
+    } catch (err: any) {
+      const msg = err?.message || 'Sin conexión con el servidor; guardado solo localmente.';
+      window.dispatchEvent(
+        new CustomEvent('unt-cloud-sync-error', { detail: { collectionName, error: msg } })
+      );
+      return { ok: false, error: msg };
     }
   },
 

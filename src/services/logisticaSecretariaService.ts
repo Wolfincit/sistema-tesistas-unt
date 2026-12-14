@@ -16,6 +16,7 @@ import {
 import { storageService } from './storageService';
 import { driveApiService } from './driveApiService';
 import { pushClientService } from './pushClientService';
+import { diasTranscurridosDesdePeru } from '../utils/peruDateUtils';
 
 export const SEGUIMIENTO_KEY = 'unt_industrial_seguimiento_logistico_v3';
 export const JURADO_KEY = 'unt_industrial_directorio_jurado_v3';
@@ -49,6 +50,22 @@ export interface EmailConfigStatus {
 const HISTORIAL_RETENCION_DIAS = 14;
 const HISTORIAL_MAX_ITEMS = 8;
 const HISTORIAL_MAX_CON_IMAGEN = 3;
+export const AGENDA_RETENCION_DIAS = 30;
+
+/**
+ * Auto-purga únicamente reservas de Agenda cuya fecha ya pasó hace más de 30 días (hora Perú).
+ * Nunca elimina sustentaciones futuras ni recientes, y conserva intacto el padrón de Tesistas.
+ */
+export function purgarSustentacionesAntiguas(
+  items: SustentacionJuevesItem[],
+  diasMax = AGENDA_RETENCION_DIAS
+): SustentacionJuevesItem[] {
+  return (Array.isArray(items) ? items : []).filter((item) => {
+    const dias = diasTranscurridosDesdePeru(item?.fecha || '');
+    if (dias === null) return true;
+    return dias <= diasMax;
+  });
+}
 
 function parseFechaHistorialMs(fechaHora: string): number {
   if (!fechaHora) return 0;
@@ -187,12 +204,18 @@ export const logisticaSecretariaService = {
   },
 
   getSustentacionesJueves(): SustentacionJuevesItem[] {
-    return storageService.get<SustentacionJuevesItem[]>(SUSTENTACIONES_JUEVES_KEY, INITIAL_SUSTENTACIONES_JUEVES);
+    const raw = storageService.get<SustentacionJuevesItem[]>(SUSTENTACIONES_JUEVES_KEY, INITIAL_SUSTENTACIONES_JUEVES);
+    const purgadas = purgarSustentacionesAntiguas(raw);
+    if (purgadas.length !== raw.length) {
+      storageService.set(SUSTENTACIONES_JUEVES_KEY, purgadas);
+    }
+    return purgadas;
   },
 
   async saveSustentacionesJueves(items: SustentacionJuevesItem[]): Promise<void> {
-    storageService.set(SUSTENTACIONES_JUEVES_KEY, items);
-    await driveApiService.saveCollection('sustentacionesJueves', items);
+    const purgadas = purgarSustentacionesAntiguas(items);
+    storageService.set(SUSTENTACIONES_JUEVES_KEY, purgadas);
+    await driveApiService.saveCollection('sustentacionesJueves', purgadas);
   },
 
   getHistorialDespachos(): DespachoChatAnuncioItem[] {
