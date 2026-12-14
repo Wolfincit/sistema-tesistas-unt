@@ -5211,7 +5211,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in"
         >
           <div
-            className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[92vh] overflow-y-auto"
+            className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[92vh] overflow-y-auto"
           >
             <div className="p-4 bg-[#082F64] text-white flex items-center justify-between rounded-t-2xl sticky top-0 z-10">
               <div className="flex items-center gap-2">
@@ -5237,9 +5237,9 @@ export const SecretariaLogisticsPage: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleGuardarSeguimiento} className="p-5 space-y-3 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div>
+            <form onSubmit={handleGuardarSeguimiento} className="p-6 space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <div className="sm:col-span-5">
                   <label className="block font-bold text-slate-700 mb-1">Nombre del Tesista:</label>
                   <input
                     type="text"
@@ -5294,7 +5294,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                     </button>
                   </div>
                 </div>
-                <div>
+                <div className="sm:col-span-3">
                   <label className="block font-bold text-slate-700 mb-1">
                     Celular (+51) <span className="text-[10px] font-normal text-slate-400">(opcional)</span>:
                   </label>
@@ -5313,7 +5313,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                     />
                   </div>
                 </div>
-                <div>
+                <div className="sm:col-span-4">
                   <label className="block font-bold text-slate-700 mb-1">
                     Correo <span className="text-[10px] font-normal text-slate-400">(opcional)</span>:
                   </label>
@@ -5344,8 +5344,8 @@ export const SecretariaLogisticsPage: React.FC = () => {
               </div>
 
               {formEnPareja && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-xl bg-sky-50/70 border border-sky-200 animate-in fade-in">
-                  <div>
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 p-3.5 rounded-xl bg-sky-50/70 border border-sky-200 animate-in fade-in">
+                  <div className="sm:col-span-5">
                     <label className="block font-bold text-sky-950 mb-1">Nombre Tesista 2:</label>
                     <input
                       type="text"
@@ -5399,7 +5399,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                       </button>
                     </div>
                   </div>
-                  <div>
+                  <div className="sm:col-span-3">
                     <label className="block font-bold text-sky-950 mb-1">Celular 2 (+51):</label>
                     <div className="flex items-center rounded-xl border border-sky-200 bg-white overflow-hidden focus-within:border-[#082F64]">
                       <span className="px-2 py-2 bg-sky-100/70 border-r border-sky-200 font-mono font-bold text-sky-900 shrink-0">
@@ -5416,7 +5416,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                       />
                     </div>
                   </div>
-                  <div>
+                  <div className="sm:col-span-4">
                     <label className="block font-bold text-sky-950 mb-1">Correo Tesista 2:</label>
                     <EmailDomainInput
                       value={formCorreo2}
