@@ -21,6 +21,29 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Interfaz más amplia, nítida y legible para Secretaría en pantallas de escritorio */
+@media (min-width: 768px) {
+  .secretaria-ui-scale {
+    font-size: 15px;
+  }
+  .secretaria-ui-scale .text-xs {
+    font-size: 0.84rem;
+    line-height: 1.35rem;
+  }
+  .secretaria-ui-scale .text-\[11px\] {
+    font-size: 0.78rem;
+    line-height: 1.15rem;
+  }
+  .secretaria-ui-scale .text-\[10px\] {
+    font-size: 0.72rem;
+    line-height: 1.05rem;
+  }
+  .secretaria-ui-scale input[type="checkbox"] {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+}
+
 @keyframes grifitoFloat {
   0%, 100% {
     transform: translateY(0px) rotate(0deg);

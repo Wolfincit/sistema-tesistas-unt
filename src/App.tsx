@@ -56,7 +56,11 @@ const AppContent: React.FC = () => {
       {!usuario && <PwaInstallBanner />}
 
       <div className="flex-1 flex flex-col min-w-0">
-        <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+        <main
+          className={`flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 ${
+            usuario ? 'max-w-[1440px] secretaria-ui-scale' : 'max-w-7xl'
+          }`}
+        >
           {/* Vista pública del Tesista */}
           {!usuario && vistaActual === 'repositorio' && <TesisRepositoryPage />}
           {!usuario && vistaActual === 'instrucciones' && <InstruccionesSustentacionPage />}

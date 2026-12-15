@@ -120,16 +120,58 @@ export function mergeDirectorioOficial(
   if (yaSembrado) {
     const mapaOficial = new Map(INITIAL_DIRECTORIO_JURADO.map((of) => [of.id, of]));
     let changed = false;
-    const actualizados = lista.map((item) => {
-      if (!String(item?.correo || '').trim()) {
-        const oficial = mapaOficial.get(item.id);
-        if (oficial?.correo) {
+    const corregidos = lista.map((item) => {
+      let next = item;
+      const nomNorm = normalizarClavePersona(item?.nombre || '');
+      const corLow = String(item?.correo || '').trim().toLowerCase();
+      // Corrección ortográfica oficial: Ms. José Luis González Sánchez (jgonzalez@unitru.edu.pe)
+      if (
+        item.id === 'ing-unt-11' ||
+        nomNorm === 'jose luis gonzales sanchez' ||
+        corLow === 'jgonzales@unitru.edu.pe'
+      ) {
+        if (
+          item.nombre !== 'Ms. José Luis González Sánchez' ||
+          corLow !== 'jgonzalez@unitru.edu.pe'
+        ) {
           changed = true;
-          return { ...item, correo: oficial.correo };
+          next = {
+            ...item,
+            nombre: 'Ms. José Luis González Sánchez',
+            correo: 'jgonzalez@unitru.edu.pe'
+          };
         }
       }
-      return item;
+      if (!String(next?.correo || '').trim()) {
+        const oficial = mapaOficial.get(next.id);
+        if (oficial?.correo) {
+          changed = true;
+          next = { ...next, correo: oficial.correo };
+        }
+      }
+      return next;
     });
+
+    // Deduplicar registros repetidos por nombre normalizado o correo (conservando el oficial si existe)
+    const vistosNombre = new Set<string>();
+    const vistosCorreo = new Set<string>();
+    const actualizados: IngenieroJuradoItem[] = [];
+    const ordenPrioridad = [...corregidos].sort((a, b) => {
+      const aOf = String(a?.id || '').startsWith('ing-unt-') ? 0 : 1;
+      const bOf = String(b?.id || '').startsWith('ing-unt-') ? 0 : 1;
+      return aOf - bOf;
+    });
+    for (const item of ordenPrioridad) {
+      const nKey = normalizarClavePersona(item?.nombre || '').replace(/gonzales/g, 'gonzalez');
+      const cKey = String(item?.correo || '').trim().toLowerCase();
+      if ((nKey && vistosNombre.has(nKey)) || (cKey && vistosCorreo.has(cKey))) {
+        changed = true;
+        continue;
+      }
+      if (nKey) vistosNombre.add(nKey);
+      if (cKey) vistosCorreo.add(cKey);
+      actualizados.push(item);
+    }
 
     let yaAgregados: string[] = [];
     try {

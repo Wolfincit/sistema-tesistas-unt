@@ -4643,7 +4643,13 @@ export const SecretariaLogisticsPage: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setJuradoChecks([])}
+                      onClick={() =>
+                        setJuradoChecks(
+                          directorioJurado
+                            .filter((j) => j.categoria === 'Copia Martes' && j.correo.includes('@'))
+                            .map((j) => j.correo.trim().toLowerCase())
+                        )
+                      }
                       className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-500 cursor-pointer"
                     >
                       Limpiar
@@ -4659,7 +4665,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                   className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs"
                 />
 
-                <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
+                <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
                   {[...directorioJurado]
                     .sort((a, b) => {
                       const aFija = a.categoria === 'Copia Martes' ? 0 : 1;
@@ -4683,6 +4689,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
 
                       if (enEdicion) {
                         const guardarEdicionIng = async () => {
+                          const nombreAnterior = ing.nombre;
                           const nuevoNombre =
                             formatearNombreDocenteTitleCase(editIngNombre) || ing.nombre;
                           const nuevoCorreo = editIngCorreo.trim().toLowerCase();
@@ -4694,6 +4701,93 @@ export const SecretariaLogisticsPage: React.FC = () => {
                           setDirectorioJurado(actualizados);
                           await logisticaSecretariaService.saveDirectorioJurado(actualizados);
                           setEditIngId('');
+
+                          // Propagar el nuevo nombre en todo el sistema (Tesistas, Agenda y Flyer activo)
+                          if (nuevoNombre !== nombreAnterior) {
+                            const reemplazarSiCoincide = (actual: string) =>
+                              coincideDocente(actual, nombreAnterior) ? nuevoNombre : actual;
+
+                            let segCambio = false;
+                            const segSync = seguimientos.map((s) => {
+                              const nAsesor = reemplazarSiCoincide(s.asesor);
+                              const nPres = reemplazarSiCoincide(s.juradoPresidente);
+                              const nSec = reemplazarSiCoincide(s.juradoSecretario);
+                              const nVoc = reemplazarSiCoincide(s.juradoVocal);
+                              if (
+                                nAsesor !== s.asesor ||
+                                nPres !== s.juradoPresidente ||
+                                nSec !== s.juradoSecretario ||
+                                nVoc !== s.juradoVocal
+                              ) {
+                                segCambio = true;
+                                return {
+                                  ...s,
+                                  asesor: nAsesor,
+                                  juradoPresidente: nPres,
+                                  juradoSecretario: nSec,
+                                  juradoVocal: nVoc
+                                };
+                              }
+                              return s;
+                            });
+                            if (segCambio) {
+                              setSeguimientos(segSync);
+                              await logisticaSecretariaService.saveSeguimientos(segSync);
+                            }
+
+                            let sustCambio = false;
+                            const sustSync = sustentaciones.map((su) => {
+                              const nAsesor = reemplazarSiCoincide(su.asesor);
+                              const nPres = reemplazarSiCoincide(su.juradoPresidente);
+                              const nSec = reemplazarSiCoincide(su.juradoSecretario);
+                              const nVoc = reemplazarSiCoincide(su.juradoVocal);
+                              if (
+                                nAsesor !== su.asesor ||
+                                nPres !== su.juradoPresidente ||
+                                nSec !== su.juradoSecretario ||
+                                nVoc !== su.juradoVocal
+                              ) {
+                                sustCambio = true;
+                                return {
+                                  ...su,
+                                  asesor: nAsesor,
+                                  juradoPresidente: nPres,
+                                  juradoSecretario: nSec,
+                                  juradoVocal: nVoc
+                                };
+                              }
+                              return su;
+                            });
+                            if (sustCambio) {
+                              setSustentaciones(sustSync);
+                              await logisticaSecretariaService.saveSustentacionesJueves(sustSync);
+                            }
+
+                            if (flyerDatosActivos) {
+                              const fAsesor = reemplazarSiCoincide(flyerDatosActivos.asesor || '');
+                              const fPres = reemplazarSiCoincide(flyerDatosActivos.juradoPresidente);
+                              const fSec = reemplazarSiCoincide(flyerDatosActivos.juradoSecretario);
+                              const fVoc = reemplazarSiCoincide(flyerDatosActivos.juradoVocal);
+                              if (
+                                fAsesor !== (flyerDatosActivos.asesor || '') ||
+                                fPres !== flyerDatosActivos.juradoPresidente ||
+                                fSec !== flyerDatosActivos.juradoSecretario ||
+                                fVoc !== flyerDatosActivos.juradoVocal
+                              ) {
+                                await regenerarFlyerDesdeDatos(
+                                  {
+                                    ...flyerDatosActivos,
+                                    asesor: fAsesor,
+                                    juradoPresidente: fPres,
+                                    juradoSecretario: fSec,
+                                    juradoVocal: fVoc
+                                  },
+                                  true
+                                );
+                              }
+                            }
+                          }
+
                           if (plantillaCorreoActiva === 'jurados') {
                             seleccionarDestinatariosPorPlantilla('jurados', null, actualizados);
                           } else if (correoLow && nuevoCorreo && juradoChecks.includes(correoLow)) {
@@ -4703,7 +4797,11 @@ export const SecretariaLogisticsPage: React.FC = () => {
                               )
                             );
                           }
-                          agregarToast('success', 'Docente actualizado', `${nuevoNombre} guardado.`);
+                          agregarToast(
+                            'success',
+                            'Docente actualizado en todo el sistema',
+                            `${nuevoNombre}${nuevoCorreo ? ` (${nuevoCorreo})` : ''}`
+                          );
                         };
 
                         return (
@@ -4781,14 +4879,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                               className="w-4 h-4 rounded text-emerald-600 cursor-pointer disabled:opacity-40"
                             />
                             <div className="min-w-0">
-                              <div className="font-bold text-slate-900 truncate flex items-center gap-1.5">
-                                <span className="truncate">{ing.nombre}</span>
-                                {ing.categoria === 'Copia Martes' && (
-                                  <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9px] font-black shrink-0">
-                                    Copia fija
-                                  </span>
-                                )}
-                              </div>
+                              <div className="font-bold text-slate-900 truncate">{ing.nombre}</div>
                               {tieneCorreo ? (
                                 <div className="font-mono text-[11px] text-emerald-700 truncate">
                                   {ing.correo}
@@ -4810,6 +4901,18 @@ export const SecretariaLogisticsPage: React.FC = () => {
                           </label>
 
                           <div className="flex items-center gap-0.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditIngId(ing.id);
+                                setEditIngNombre(ing.nombre);
+                                setEditIngCorreo(ing.correo || '');
+                              }}
+                              className="p-1 text-slate-400 hover:text-[#082F64] cursor-pointer"
+                              title="Editar nombre o correo"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
                             <button
                               type="button"
                               onClick={() =>

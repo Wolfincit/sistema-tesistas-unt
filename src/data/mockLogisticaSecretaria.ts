@@ -389,8 +389,8 @@ export const INITIAL_DIRECTORIO_JURADO: IngenieroJuradoItem[] = [
   },
   {
     id: 'ing-unt-11',
-    nombre: 'Ms. José Luis Gonzales Sánchez',
-    correo: 'jgonzales@unitru.edu.pe',
+    nombre: 'Ms. José Luis González Sánchez',
+    correo: 'jgonzalez@unitru.edu.pe',
     especialidad: 'Ingeniería Industrial',
     categoria: 'Docente UNT',
     activo: true
