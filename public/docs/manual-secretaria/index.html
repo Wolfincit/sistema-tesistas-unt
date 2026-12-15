@@ -72,7 +72,7 @@
           />
         </div>
         <div id="filterPills" class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1 sm:pb-0 text-xs">
-          <button data-cat="todos" class="cat-btn px-3 py-1.5 rounded-lg font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Todos (13)</button>
+          <button data-cat="todos" class="cat-btn px-3 py-1.5 rounded-lg font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Todos (14)</button>
           <button data-cat="config" class="cat-btn px-3 py-1.5 rounded-lg font-bold border border-[var(--border)] cursor-pointer">Configuración Inicial</button>
           <button data-cat="operacion" class="cat-btn px-3 py-1.5 rounded-lg font-bold border border-[var(--border)] cursor-pointer">Uso Diario (Jueves)</button>
           <button data-cat="envios" class="cat-btn px-3 py-1.5 rounded-lg font-bold border border-[var(--border)] cursor-pointer">Correos, WhatsApp y Facebook</button>
@@ -118,9 +118,9 @@
           </p>
         </div>
         <div class="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-1">
-          <div class="font-extrabold text-[var(--primary)]">Correos de los 26 Ingenieros</div>
+          <div class="font-extrabold text-[var(--primary)]">Directorio de Docentes y 3 Copias Automáticas</div>
           <p class="text-[var(--muted-foreground)]">
-            Al elegir Jurado 1, 2, 3 y Asesor, sus correos <code>@unitru.edu.pe</code> se marcan solos al abrir <strong>2. Flyer y Correos</strong> (incluyendo separación exacta entre Dr. Luis Alberto y Dr. Miguel Armando Benites Gutiérrez).
+            Al elegir Jurados y Asesor sus correos <code>@unitru.edu.pe</code> se marcan solos. En <strong>Correo a Jurados</strong> también se marcan siempre <strong>Departamento</strong>, <strong>Cómputo</strong> y <strong>Srta. Rosa</strong> (y se desmarcan al enviar a Tesistas). Editar un docente en <strong>2. Docentes y Jurados</strong> actualiza todo el sistema.
           </p>
         </div>
         <div class="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-1">
@@ -331,60 +331,76 @@
         id: 'paso-7',
         num: '07',
         cat: 'operacion',
-        shortTitle: 'Agenda Jueves',
-        title: '1. Agenda Jueves: Hora Perú, Anti-Cruces, Reloj y Auto-purga a 30 Días',
-        summary: 'Abre automáticamente en el mes actual de Perú (Trujillo), muestra primero las reservas más recientes y protege contra cruces de ambiente, hora o jurado simultáneo.',
-        img: 'manual_06_agenda_jueves.png',
+        shortTitle: 'Docentes y Jurados',
+        title: 'Espacio Dedicado "2. Docentes y Jurados" (Edición Global Sincronizada)',
+        summary: 'Apartado exclusivo dentro de Tesistas para administrar nombres y correos de todos los docentes y personal de copia sin amontonar botones en la pantalla de Flyers.',
+        img: 'manual_05c_docentes_jurados.png',
         boxes: [
-          { n: 1, label: 'Sub-pestañas del flujo', desc: 'Trabaja en orden: primero "1. Agenda Jueves" y luego "2. Flyer y Correos".' },
-          { n: 2, label: 'Calendario Perú + Lista más reciente arriba + Auto-purga 30 días', desc: 'Muestra el mes actual y próximo jueves. Las reservas más nuevas salen arriba para evitar scroll, y las pasadas se auto-purgan a los 30 días (el historial completo queda en Tesistas).' },
-          { n: 3, label: 'Reloj Analógico Interactivo y Anti-Cruces', desc: 'Elige hora y minutos en el reloj visual. Al guardar, el sistema bloquea automáticamente si otro tesista ocupa el mismo ambiente a la misma hora o si un jurado/asesor tiene cruce simultáneo.' },
-          { n: 4, label: 'Guardar y Preparar Flyer →', desc: 'Guarda la fecha en la nube, genera al instante el flyer oficial y salta al paso 2 con los correos de los jurados ya marcados.' }
+          { n: 1, label: 'Sub-pestañas: Padrón vs Docentes', desc: 'Alterna en 1 clic entre "1. Padrón de Tesistas" y "2. Docentes y Jurados (29)".' },
+          { n: 2, label: 'Agregar nuevo ingeniero', desc: 'Registra rápidamente nuevos docentes con Nombre (Mayúsculas y Minúsculas) y Correo con dominio predefinido (@unitru.edu.pe / @gmail.com).' },
+          { n: 3, label: 'Buscador rápido del directorio', desc: 'Filtra al instante por nombre o correo electrónico.' },
+          { n: 4, label: 'Editar ✏️ (actualiza todo el sistema) y Eliminar 🗑️', desc: 'Al corregir el nombre o correo de un docente aquí (ej. Ms. José Luis González Sánchez), se actualiza automáticamente en Tesistas, Agenda, Flyers y Correos.' }
         ],
-        keywords: 'calendario jueves agendar cupos auditorio aula horario reloj cruces autopurga 30 dias peru'
+        keywords: 'docentes jurados directorio editar global actualizar correo ingeniero departamento computo rosa'
       },
       {
         id: 'paso-8',
         num: '08',
-        cat: 'envios',
-        shortTitle: 'Flyer Invitación',
-        title: '2. Flyer y Correos: Invitación, Auditorio / Aula Desplegable y Sincronización',
-        summary: 'Arma la imagen oficial en HD. Si cambias Auditorio, Aula, Día u Hora desde aquí, también se actualiza automáticamente en la Agenda.',
-        img: 'manual_07_flyer_invitacion.png',
+        cat: 'operacion',
+        shortTitle: 'Agenda Jueves',
+        title: '1. Agenda Jueves: Hora Perú, Desplegable Auditorio/Aulas, Anti-Cruces y Auto-purga',
+        summary: 'Abre en el mes actual de Perú (Trujillo), muestra las reservas más recientes arriba, incluye desplegable de Auditorio/Aulas y protege contra cruces.',
+        img: 'manual_06_agenda_jueves.png',
         boxes: [
-          { n: 1, label: 'Lista desplegable "Preparar Jueves" + Tuerca ⚙️', desc: 'Elige cualquier tesista programado desde el menú desplegable (más recientes primero) para recargar su flyer y correos. La tuerca ⚙️ abre Correo, WhatsApp y Facebook.' },
-          { n: 2, label: 'Modos + Auditorio / Aula ▾ sincronizado', desc: 'Cambia entre Invitación Normal, Reprogramación, Agradecimiento, "Auditorio" o el desplegable "Aula ▾" (Aula II-6 / Aula II-4). Todo cambio aquí actualiza también la Agenda.' },
-          { n: 3, label: 'Vista previa oficial HD', desc: 'El banner azul cambia automáticamente a SUFICIENCIA PROFESIONAL si corresponde. Título y Bachiller en MAYÚSCULAS; Jurados y Asesor en Mayúsculas y Minúsculas.' },
-          { n: 4, label: 'Descargar o Publicar en Facebook', desc: 'Descarga la imagen PNG o súbela directo a la Página de Facebook de la Escuela (solo imagen, sin texto).' }
+          { n: 1, label: 'Sub-pestañas del flujo', desc: 'Trabaja en orden: primero "1. Agenda Jueves" y luego "2. Flyer y Correos".' },
+          { n: 2, label: 'Calendario Perú + Lista más reciente arriba + Auto-purga 30 días', desc: 'Muestra el mes actual y próximo jueves. Las reservas más nuevas salen arriba para evitar scroll, y las pasadas se auto-purgan a los 30 días (el historial completo queda en Tesistas).' },
+          { n: 3, label: 'Desplegable Lugar (Auditorio / Aula II-6 / Aula II-4) + Reloj', desc: 'Elige Auditorio o Aula en 1 clic desde la lista desplegable y la hora en el reloj analógico. Bloquea automáticamente cruces de ambiente/hora y de jurado simultáneo.' },
+          { n: 4, label: 'Guardar y Preparar Flyer →', desc: 'Guarda fecha y ambiente en la nube (sincronizando también con Tesistas), genera el flyer oficial y pasa al paso 2.' }
         ],
-        keywords: 'flyer invitacion reprogramacion suficiencia director facebook descargar auditorio aula desplegable sincronizar'
+        keywords: 'calendario jueves agendar cupos auditorio aula desplegable horario reloj cruces autopurga 30 dias peru'
       },
       {
         id: 'paso-9',
         num: '09',
         cat: 'envios',
+        shortTitle: 'Flyer Invitación',
+        title: '2. Flyer y Correos: Vista Previa Ampliada, Aula Sincronizada y 3 Copias Automáticas',
+        summary: 'Vista previa del flyer más grande y nítida. Cambiar Auditorio, Aula, Día u Hora aquí se guarda y conserva al cambiar de pestaña.',
+        img: 'manual_07_flyer_invitacion.png',
+        boxes: [
+          { n: 1, label: 'Lista desplegable "Preparar Jueves" + Tuerca ⚙️', desc: 'Elige cualquier tesista programado (más recientes primero) para recargar su flyer y destinatarios. La tuerca ⚙️ abre Correo, WhatsApp y Facebook.' },
+          { n: 2, label: 'Modos + Auditorio / Aula ▾ persistente', desc: 'Cambia entre Invitación Normal, Reprogramación, Agradecimiento, "Auditorio" o "Aula ▾" (Aula II-6 / Aula II-4). Todo cambio queda guardado en Agenda y Tesistas.' },
+          { n: 3, label: 'Vista previa oficial HD ampliada', desc: 'Previsualización grande para revisar cómodamente título, fecha, hora, aula, bachiller(es), jurados y asesor antes de descargar o publicar en Facebook.' },
+          { n: 4, label: 'Lista limpia de Jurados + 3 copias fijas (solo para Jurados)', desc: 'Departamento, Cómputo y Srta. Rosa aparecen arriba siempre marcados en "Correo a Jurados" (y se desmarcan automáticamente en "Correo a Tesista(s)"). Debajo tienes el enlace "Gestionar o editar docentes y jurados ↗".' }
+        ],
+        keywords: 'flyer invitacion reprogramacion suficiencia director facebook descargar auditorio aula desplegable sincronizar copias departamento computo rosa'
+      },
+      {
+        id: 'paso-10',
+        num: '10',
+        cat: 'envios',
         shortTitle: 'Flyer Agradecimiento',
         title: 'Flyer de Agradecimiento (Género Automático Él/Ella y 1 o 2 Birretes)',
-        summary: 'Tras aprobar la sustentación, el sistema detecta automáticamente "DEL BACHILLER" / "DE LA BACHILLER" (o "DE LOS / DE LAS BACHILLERES" en pareja) y coloca 1 o 2 birretes.',
+        summary: 'Tras aprobar la sustentación, detecta automáticamente "DEL BACHILLER" / "DE LA BACHILLER" (o "DE LOS / DE LAS BACHILLERES" en pareja), guarda tu selección y coloca 1 o 2 birretes.',
         img: 'manual_08_flyer_agradecimiento.png',
         boxes: [
           { n: 1, label: 'Modo Agradecimiento (Facebook)', desc: 'Activa la plantilla de felicitación oficial (exclusiva para publicar en Facebook).' },
-          { n: 2, label: 'Género limpio (Él / Ella o Los / Las)', desc: 'Se marca automáticamente según el nombre del tesista, y puedes ajustarlo en 1 clic si hubiera un nombre poco común.' },
+          { n: 2, label: 'Género limpio (Él / Ella o Los / Las)', desc: 'Se marca automáticamente según el nombre del tesista y si lo ajustas en 1 clic queda guardado en su ficha.' },
           { n: 3, label: 'Subir, arrastrar o pegar foto (Ctrl+V)', desc: 'Sube la foto del jurado y tesista(s); luego arrástrala con el mouse directo dentro del círculo azul para encuadrarla.' },
           { n: 4, label: 'Vista previa HD con concordancia exacta', desc: 'Adapta tanto "DEL BACHILLER / DE LA BACHILLER" como la frase final ("LO HA TRAÍDO... RECIBIRLO" / "LA HA TRAÍDO... RECIBIRLA") y pone 2 birretes cuando es pareja.' }
         ],
         keywords: 'agradecimiento felicitacion foto circular encuadre ctrl+v facebook genero el ella birretes'
       },
       {
-        id: 'paso-10',
-        num: '10',
+        id: 'paso-11',
+        num: '11',
         cat: 'envios',
         shortTitle: 'Correos y WhatsApp',
         title: 'Envío de Correos Oficiales, Medidor de Peso (3 MB), PDF Fijo y WhatsApp',
         summary: 'Plantillas oficiales con concordancia automática (del/de la Bachiller), lista limpia de tesistas del flyer activo, medidor de peso al adjuntar y tacho individual en el historial.',
         img: 'manual_09_correos_whatsapp.png',
         boxes: [
-          { n: 1, label: 'Plantilla Jurados vs Tesista(s) + WhatsApp', desc: 'Alterna entre "Correo a Jurados" y "Correo a Tesista(s)". Arriba tienes los botones para copiar o abrir directo WhatsApp Docentes.' },
+          { n: 1, label: 'Plantilla Jurados vs Tesista(s) + WhatsApp', desc: 'En "Correo a Jurados" marca jurados + 3 copias fijas; en "Correo a Tesista(s)" marca solo al alumno/pareja (sin jurados ni copias). Arriba tienes WhatsApp Docentes.' },
           { n: 2, label: 'Adjuntar archivos + Medidor de peso (3 MB máx.)', desc: 'Pulsa el clip 📎 para adjuntar documentos (máx. 6). Cuando adjuntas archivos aparece automáticamente una barra de peso (hasta 3.0 MB) para asegurar envíos sin errores.' },
           { n: 3, label: 'PDF Fijo de Colación', desc: 'Marca la casilla [✓] cuando escribas al tesista para adjuntar en 1 clic el PDF oficial "Procedimiento de Colación Ordinaria – Título" (537 KB).' },
           { n: 4, label: 'Correos de Tesistas del Flyer + Edición rápida', desc: 'Muestra solo al tesista (o pareja) del flyer activo con botón + / ✏️ para agregar o editar su correo con dominio predefinido (@unitru.edu.pe / @gmail.com).' },
@@ -393,8 +409,8 @@
         keywords: 'correo gmail enviar jurados tesistas whatsapp colacion pdf adjuntar clip peso 3mb tacho historial'
       },
       {
-        id: 'paso-11',
-        num: '11',
+        id: 'paso-12',
+        num: '12',
         cat: 'config',
         shortTitle: 'Configurar APIs ⚙️',
         title: 'Configuración Inicial (1 Sola Vez): Correo Google, WhatsApp y Facebook',
@@ -408,8 +424,8 @@
         keywords: 'configuracion api google oauth gmail facebook page token whatsapp reconectar'
       },
       {
-        id: 'paso-12',
-        num: '12',
+        id: 'paso-13',
+        num: '13',
         cat: 'config',
         shortTitle: 'Cuenta y Seguridad',
         title: 'Cuenta y Seguridad de Secretaría (Contraseña, Recuperación y Equipo)',
@@ -423,8 +439,8 @@
         keywords: 'cuenta seguridad contraseña recuperacion equipo asistente'
       },
       {
-        id: 'paso-13',
-        num: '13',
+        id: 'paso-14',
+        num: '14',
         cat: 'alumnos',
         shortTitle: 'Guías y FAQ',
         title: 'Editor en Vivo de "Guías y FAQ" (Pasos del Trámite y Preguntas Frecuentes)',
@@ -479,7 +495,7 @@
 
     function renderFlowButtons() {
       const container = document.getElementById('flowButtons');
-      const flowIds = ['paso-3', 'paso-4', 'paso-5', 'paso-6', 'paso-7', 'paso-8', 'paso-9', 'paso-10'];
+      const flowIds = ['paso-4', 'paso-5', 'paso-6', 'paso-7', 'paso-8', 'paso-9', 'paso-10', 'paso-11'];
       container.innerHTML = flowIds.map((id) => {
         const s = STEPS.find((x) => x.id === id);
         return `
@@ -504,7 +520,7 @@
       if (filtered.length === 0) {
         container.innerHTML = `
           <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-8 text-center text-sm text-[var(--muted-foreground)]">
-            No se encontraron pasos para "<strong>${q}</strong>". Prueba con otra palabra o selecciona "Todos (13)".
+            No se encontraron pasos para "<strong>${q}</strong>". Prueba con otra palabra o selecciona "Todos (14)".
           </div>
         `;
         return;
