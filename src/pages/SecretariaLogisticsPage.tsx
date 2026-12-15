@@ -2135,6 +2135,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
               modalidadTrabajo: calModalidad,
               tituloTesis: tituloMayus || s.tituloTesis,
               fechaSustentacionProgramada: fechaJuevesActiva,
+              ubicacionFisica: registro.aulaOAuditorio,
               estacionActual: 4 as EstacionLogisticaId,
               asesor: asesorFmt,
               juradoPresidente: presFmt,
@@ -5094,18 +5095,21 @@ export const SecretariaLogisticsPage: React.FC = () => {
 
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Lugar (Auditorio / Aula):</label>
-                  <input
-                    type="text"
-                    list="lista-lugares-unt"
-                    value={calLugar}
+                  <select
+                    value={calLugar || 'Auditorio de la Escuela de Ingeniería Industrial'}
                     onChange={(e) => setCalLugar(e.target.value)}
-                    className="w-full p-2.5 rounded-xl border border-slate-300 bg-slate-50 font-semibold"
-                  />
-                  <datalist id="lista-lugares-unt">
-                    <option value="Auditorio de la Escuela de Ingeniería Industrial" />
-                    <option value="Aula II-6" />
-                    <option value="Aula II-4" />
-                  </datalist>
+                    className="w-full p-2.5 rounded-xl border border-slate-300 bg-slate-50 font-semibold cursor-pointer"
+                  >
+                    <option value="Auditorio de la Escuela de Ingeniería Industrial">Auditorio</option>
+                    <option value="Aula II-6">Aula II-6</option>
+                    <option value="Aula II-4">Aula II-4</option>
+                    {calLugar &&
+                      calLugar !== 'Auditorio de la Escuela de Ingeniería Industrial' &&
+                      calLugar !== 'Aula II-6' &&
+                      calLugar !== 'Aula II-4' && (
+                        <option value={calLugar}>{calLugar}</option>
+                      )}
+                  </select>
                 </div>
               </div>
 
@@ -5123,11 +5127,10 @@ export const SecretariaLogisticsPage: React.FC = () => {
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Correo Tesista 1:</label>
-                  <input
-                    type="email"
+                  <EmailDomainInput
                     value={calTesistaCorreo}
-                    onChange={(e) => setCalTesistaCorreo(e.target.value)}
-                    className="w-full p-2.5 rounded-xl border border-slate-300 font-mono"
+                    onChange={setCalTesistaCorreo}
+                    placeholder="usuario"
                   />
                 </div>
               </div>
@@ -5146,12 +5149,11 @@ export const SecretariaLogisticsPage: React.FC = () => {
                 </div>
                 <div>
                   <label className="block font-bold text-sky-900 mb-1">Correo Tesista 2 (opcional):</label>
-                  <input
-                    type="email"
+                  <EmailDomainInput
                     value={calTesista2Correo}
-                    onChange={(e) => setCalTesista2Correo(e.target.value)}
-                    placeholder="tesista2@unitru.edu.pe"
-                    className="w-full p-2 rounded-lg border border-slate-300 bg-white font-mono"
+                    onChange={setCalTesista2Correo}
+                    placeholder="usuario"
+                    accent="sky"
                   />
                 </div>
               </div>
