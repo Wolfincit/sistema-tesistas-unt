@@ -182,12 +182,13 @@ export function mergeDirectorioOficial(
     const idsPresentes = new Set(actualizados.map((i) => i.id));
     const nuevosPendientes = INITIAL_DIRECTORIO_JURADO.filter((of) => {
       const num = parseInt(of.id.replace('ing-unt-', ''), 10);
-      if (Number.isNaN(num) || num < 26) return false;
+      const esIngresoOficial = (!Number.isNaN(num) && num >= 26) || of.id === 'ing-unt-11';
+      if (!esIngresoOficial) return false;
       if (yaAgregados.includes(of.id) || idsPresentes.has(of.id)) return false;
       const correoLow = of.correo.trim().toLowerCase();
       const nombreNorm = normalizarClavePersona(of.nombre);
-      if (correoLow && correosExistentes.has(correoLow)) return false;
-      if (nombreNorm && nombresExistentes.has(nombreNorm)) return false;
+      if (correoLow && vistosCorreo.has(correoLow)) return false;
+      if (nombreNorm && vistosNombre.has(nombreNorm.replace(/gonzales/g, 'gonzalez'))) return false;
       return true;
     });
 

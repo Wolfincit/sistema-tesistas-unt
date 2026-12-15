@@ -513,7 +513,6 @@ export const SecretariaLogisticsPage: React.FC = () => {
   const [subTabTesistas, setSubTabTesistas] = useState<'padron' | 'docentes'>('padron');
   const [busquedaDocentesDir, setBusquedaDocentesDir] = useState<string>('');
   const [editIngTelefono, setEditIngTelefono] = useState<string>('');
-  const [nuevoIngTelefono, setNuevoIngTelefono] = useState<string>('');
   const [subTabGuias, setSubTabGuias] = useState<'pasos' | 'faqs'>('pasos');
   const [guardadoRecienteId, setGuardadoRecienteId] = useState<string>('');
   const borradorInicial = useMemo(() => leerBorradorTesista(), []);
@@ -2742,7 +2741,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                   Directorio de Docentes y Jurados ({directorioJurado.length})
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Cualquier cambio en el nombre, correo o celular se actualiza automáticamente en Tesistas, Agenda, Flyers y Correos.
+                  Cualquier cambio en el nombre o correo se actualiza automáticamente en Tesistas, Agenda, Flyers y Correos.
                 </p>
               </div>
               <div className="relative w-full sm:w-72">
@@ -2751,14 +2750,14 @@ export const SecretariaLogisticsPage: React.FC = () => {
                   type="text"
                   value={busquedaDocentesDir}
                   onChange={(e) => setBusquedaDocentesDir(e.target.value)}
-                  placeholder="Buscar ingeniero, correo o celular..."
+                  placeholder="Buscar ingeniero o correo..."
                   className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs focus:bg-white focus:outline-hidden focus:border-[#082F64]"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 pt-2 border-t border-slate-100 items-end">
-              <div className="md:col-span-4">
+              <div className="md:col-span-5">
                 <label className="block text-[11px] font-bold text-slate-600 mb-1">
                   Agregar nuevo ingeniero (Nombres):
                 </label>
@@ -2771,7 +2770,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                   className="w-full p-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold"
                 />
               </div>
-              <div className="md:col-span-4">
+              <div className="md:col-span-5">
                 <label className="block text-[11px] font-bold text-slate-600 mb-1">
                   Correo (opcional):
                 </label>
@@ -2782,32 +2781,16 @@ export const SecretariaLogisticsPage: React.FC = () => {
                 />
               </div>
               <div className="md:col-span-2">
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                  Celular +51 (opc.):
-                </label>
-                <input
-                  type="tel"
-                  inputMode="numeric"
-                  maxLength={9}
-                  value={nuevoIngTelefono}
-                  onChange={(e) => setNuevoIngTelefono(normalizarCelularPeru(e.target.value))}
-                  placeholder="948123456"
-                  className="w-full p-2 rounded-xl border border-slate-300 bg-white font-mono text-xs font-bold"
-                />
-              </div>
-              <div className="md:col-span-2">
                 <button
                   type="button"
                   disabled={!nuevoIngNombre.trim() && !nuevoIngCorreo.trim()}
                   onClick={async () => {
                     await handleAgregarIngenieroDesdeSelector({
                       nombre: nuevoIngNombre,
-                      correo: nuevoIngCorreo,
-                      telefono: nuevoIngTelefono
+                      correo: nuevoIngCorreo
                     });
                     setNuevoIngNombre('');
                     setNuevoIngCorreo('');
-                    setNuevoIngTelefono('');
                   }}
                   className="w-full py-2.5 px-3 rounded-xl bg-[#082F64] hover:bg-[#0C4D96] disabled:opacity-40 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
@@ -2825,7 +2808,6 @@ export const SecretariaLogisticsPage: React.FC = () => {
                   <tr className="bg-[#082F64] text-white text-[11px] uppercase tracking-wider">
                     <th className="py-3 px-4 font-extrabold">Docente / Personal</th>
                     <th className="py-3 px-4 font-extrabold">Correo Institucional / Personal</th>
-                    <th className="py-3 px-4 font-extrabold">Celular (+51)</th>
                     <th className="py-3 px-4 font-extrabold text-right">Acciones</th>
                   </tr>
                 </thead>
@@ -2842,8 +2824,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                       if (!q) return true;
                       return (
                         normalizarNombreDocente(ing.nombre).includes(q) ||
-                        (ing.correo || '').toLowerCase().includes(q) ||
-                        (ing.telefono || '').includes(q)
+                        (ing.correo || '').toLowerCase().includes(q)
                       );
                     })
                     .map((ing) => {
@@ -2875,31 +2856,6 @@ export const SecretariaLogisticsPage: React.FC = () => {
                               </span>
                             ) : (
                               <span className="text-amber-600 italic">Sin correo</span>
-                            )}
-                          </td>
-                          <td className="py-3 px-4 align-middle">
-                            {enEdicion ? (
-                              <input
-                                type="tel"
-                                inputMode="numeric"
-                                maxLength={9}
-                                value={editIngTelefono}
-                                onChange={(e) => setEditIngTelefono(normalizarCelularPeru(e.target.value))}
-                                placeholder="948123456"
-                                className="w-32 px-2.5 py-1.5 rounded-lg border border-blue-300 bg-white font-mono text-xs font-bold"
-                              />
-                            ) : ing.telefono ? (
-                              <a
-                                href={`https://wa.me/51${normalizarCelularPeru(ing.telefono)}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 font-mono font-bold text-emerald-800"
-                              >
-                                <Phone className="w-3 h-3" />
-                                <span>{formatearCelularPeru(ing.telefono)}</span>
-                              </a>
-                            ) : (
-                              <span className="text-slate-400">—</span>
                             )}
                           </td>
                           <td className="py-3 px-4 align-middle text-right">
