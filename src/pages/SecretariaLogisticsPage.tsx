@@ -510,6 +510,10 @@ export const SecretariaLogisticsPage: React.FC = () => {
   // =========================================================
   const [busquedaSeg, setBusquedaSeg] = useState<string>('');
   const [filtroResultado, setFiltroResultado] = useState<'todos' | ResultadoSustentacionId>('todos');
+  const [subTabTesistas, setSubTabTesistas] = useState<'padron' | 'docentes'>('padron');
+  const [busquedaDocentesDir, setBusquedaDocentesDir] = useState<string>('');
+  const [editIngTelefono, setEditIngTelefono] = useState<string>('');
+  const [nuevoIngTelefono, setNuevoIngTelefono] = useState<string>('');
   const [subTabGuias, setSubTabGuias] = useState<'pasos' | 'faqs'>('pasos');
   const [guardadoRecienteId, setGuardadoRecienteId] = useState<string>('');
   const borradorInicial = useMemo(() => leerBorradorTesista(), []);
@@ -743,6 +747,132 @@ export const SecretariaLogisticsPage: React.FC = () => {
       'success',
       existente ? 'Docente actualizado' : 'Ingeniero agregado a la lista',
       detalle ? `${nombreLimpio} (${detalle})` : nombreLimpio
+    );
+  };
+
+  const handleGuardarEdicionDocenteGlobal = async (ing: IngenieroJuradoItem) => {
+    const nombreAnterior = ing.nombre;
+    const correoAnterior = (ing.correo || '').trim().toLowerCase();
+    const nuevoNombre = formatearNombreDocenteTitleCase(editIngNombre) || ing.nombre;
+    const nuevoCorreo = editIngCorreo.trim().toLowerCase();
+    const nuevoTel = normalizarCelularPeru(editIngTelefono);
+
+    if (nuevoCorreo && !esCorreoValidoEstricto(nuevoCorreo)) {
+      agregarToast('warning', 'Correo inválido', 'Revisa el formato del correo antes de guardar.');
+      return;
+    }
+
+    const actualizados = directorioJurado.map((item) =>
+      item.id === ing.id
+        ? {
+            ...item,
+            nombre: nuevoNombre,
+            correo: nuevoCorreo,
+            telefono: nuevoTel || undefined
+          }
+        : item
+    );
+    setDirectorioJurado(actualizados);
+    await logisticaSecretariaService.saveDirectorioJurado(actualizados);
+    setEditIngId('');
+
+    // Propagar el nuevo nombre en todo el sistema (Tesistas, Agenda y Flyer activo)
+    if (nuevoNombre !== nombreAnterior) {
+      const reemplazarSiCoincide = (actual: string) =>
+        coincideDocente(actual, nombreAnterior) ? nuevoNombre : actual;
+
+      let segCambio = false;
+      const segSync = seguimientos.map((s) => {
+        const nAsesor = reemplazarSiCoincide(s.asesor);
+        const nPres = reemplazarSiCoincide(s.juradoPresidente);
+        const nSec = reemplazarSiCoincide(s.juradoSecretario);
+        const nVoc = reemplazarSiCoincide(s.juradoVocal);
+        if (
+          nAsesor !== s.asesor ||
+          nPres !== s.juradoPresidente ||
+          nSec !== s.juradoSecretario ||
+          nVoc !== s.juradoVocal
+        ) {
+          segCambio = true;
+          return {
+            ...s,
+            asesor: nAsesor,
+            juradoPresidente: nPres,
+            juradoSecretario: nSec,
+            juradoVocal: nVoc
+          };
+        }
+        return s;
+      });
+      if (segCambio) {
+        setSeguimientos(segSync);
+        await logisticaSecretariaService.saveSeguimientos(segSync);
+      }
+
+      let sustCambio = false;
+      const sustSync = sustentaciones.map((su) => {
+        const nAsesor = reemplazarSiCoincide(su.asesor);
+        const nPres = reemplazarSiCoincide(su.juradoPresidente);
+        const nSec = reemplazarSiCoincide(su.juradoSecretario);
+        const nVoc = reemplazarSiCoincide(su.juradoVocal);
+        if (
+          nAsesor !== su.asesor ||
+          nPres !== su.juradoPresidente ||
+          nSec !== su.juradoSecretario ||
+          nVoc !== su.juradoVocal
+        ) {
+          sustCambio = true;
+          return {
+            ...su,
+            asesor: nAsesor,
+            juradoPresidente: nPres,
+            juradoSecretario: nSec,
+            juradoVocal: nVoc
+          };
+        }
+        return su;
+      });
+      if (sustCambio) {
+        setSustentaciones(sustSync);
+        await logisticaSecretariaService.saveSustentacionesJueves(sustSync);
+      }
+
+      if (flyerDatosActivos) {
+        const fAsesor = reemplazarSiCoincide(flyerDatosActivos.asesor || '');
+        const fPres = reemplazarSiCoincide(flyerDatosActivos.juradoPresidente);
+        const fSec = reemplazarSiCoincide(flyerDatosActivos.juradoSecretario);
+        const fVoc = reemplazarSiCoincide(flyerDatosActivos.juradoVocal);
+        if (
+          fAsesor !== (flyerDatosActivos.asesor || '') ||
+          fPres !== flyerDatosActivos.juradoPresidente ||
+          fSec !== flyerDatosActivos.juradoSecretario ||
+          fVoc !== flyerDatosActivos.juradoVocal
+        ) {
+          await regenerarFlyerDesdeDatos(
+            {
+              ...flyerDatosActivos,
+              asesor: fAsesor,
+              juradoPresidente: fPres,
+              juradoSecretario: fSec,
+              juradoVocal: fVoc
+            },
+            true
+          );
+        }
+      }
+    }
+
+    if (plantillaCorreoActiva === 'jurados') {
+      seleccionarDestinatariosPorPlantilla('jurados', null, actualizados);
+    } else if (correoAnterior && nuevoCorreo && juradoChecks.includes(correoAnterior)) {
+      setJuradoChecks((prev) =>
+        Array.from(new Set(prev.map((c) => (c === correoAnterior ? nuevoCorreo : c))))
+      );
+    }
+    agregarToast(
+      'success',
+      'Docente actualizado en todo el sistema',
+      `${nuevoNombre}${nuevoCorreo ? ` (${nuevoCorreo})` : ''}`
     );
   };
 
@@ -2395,7 +2525,14 @@ export const SecretariaLogisticsPage: React.FC = () => {
             )}
             {tab === 'seguimiento' && (
               <span>
-                <strong className="text-slate-900">Padrón de Tesistas:</strong> Registra datos del tesista (1 o 2 en pareja), jurados y marca quién aprobó o desaprobó.
+                <strong className="text-slate-900">
+                  {subTabTesistas === 'docentes'
+                    ? 'Docentes y Jurados:'
+                    : 'Padrón de Tesistas:'}
+                </strong>{' '}
+                {subTabTesistas === 'docentes'
+                  ? 'Edita nombres, correos o celulares de ingenieros y se actualizarán automáticamente en todo el sistema.'
+                  : 'Registra datos del tesista (1 o 2 en pareja), jurados y marca quién aprobó o desaprobó.'}
               </span>
             )}
             {(tab === 'despacho' || tab === 'calendario') && (
@@ -2416,6 +2553,35 @@ export const SecretariaLogisticsPage: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {tab === 'seguimiento' && (
+              <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 shadow-2xs">
+                <button
+                  type="button"
+                  onClick={() => setSubTabTesistas('padron')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition-all ${
+                    subTabTesistas === 'padron'
+                      ? 'bg-[#082F64] text-white shadow-2xs'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  <ClipboardList className="w-3.5 h-3.5" />
+                  <span>1. Padrón de Tesistas</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSubTabTesistas('docentes')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition-all ${
+                    subTabTesistas === 'docentes'
+                      ? 'bg-[#082F64] text-white shadow-2xs'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  <UserCheck className="w-3.5 h-3.5" />
+                  <span>2. Docentes y Jurados ({directorioJurado.length})</span>
+                </button>
+              </div>
+            )}
+
             {(tab === 'despacho' || tab === 'calendario') && (
               <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 shadow-2xs">
                 <button
@@ -2565,9 +2731,244 @@ export const SecretariaLogisticsPage: React.FC = () => {
       )}
 
       {/* =====================================================================
+          1. TESISTAS (PADRÓN + ESPACIO DEDICADO PARA DOCENTES Y JURADOS)
+         ===================================================================== */}
+      {tab === 'seguimiento' && subTabTesistas === 'docentes' && (
+        <div className="space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-black text-slate-900">
+                  Directorio de Docentes y Jurados ({directorioJurado.length})
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Cualquier cambio en el nombre, correo o celular se actualiza automáticamente en Tesistas, Agenda, Flyers y Correos.
+                </p>
+              </div>
+              <div className="relative w-full sm:w-72">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={busquedaDocentesDir}
+                  onChange={(e) => setBusquedaDocentesDir(e.target.value)}
+                  placeholder="Buscar ingeniero, correo o celular..."
+                  className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs focus:bg-white focus:outline-hidden focus:border-[#082F64]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 pt-2 border-t border-slate-100 items-end">
+              <div className="md:col-span-4">
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                  Agregar nuevo ingeniero (Nombres):
+                </label>
+                <input
+                  type="text"
+                  value={nuevoIngNombre}
+                  onChange={(e) => setNuevoIngNombre(e.target.value)}
+                  onBlur={(e) => setNuevoIngNombre(formatearNombreDocenteTitleCase(e.target.value))}
+                  placeholder="Ej. Ms. Juan Pérez López"
+                  className="w-full p-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold"
+                />
+              </div>
+              <div className="md:col-span-4">
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                  Correo (opcional):
+                </label>
+                <EmailDomainInput
+                  value={nuevoIngCorreo}
+                  onChange={setNuevoIngCorreo}
+                  placeholder="usuario"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                  Celular +51 (opc.):
+                </label>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={9}
+                  value={nuevoIngTelefono}
+                  onChange={(e) => setNuevoIngTelefono(normalizarCelularPeru(e.target.value))}
+                  placeholder="948123456"
+                  className="w-full p-2 rounded-xl border border-slate-300 bg-white font-mono text-xs font-bold"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <button
+                  type="button"
+                  disabled={!nuevoIngNombre.trim() && !nuevoIngCorreo.trim()}
+                  onClick={async () => {
+                    await handleAgregarIngenieroDesdeSelector({
+                      nombre: nuevoIngNombre,
+                      correo: nuevoIngCorreo,
+                      telefono: nuevoIngTelefono
+                    });
+                    setNuevoIngNombre('');
+                    setNuevoIngCorreo('');
+                    setNuevoIngTelefono('');
+                  }}
+                  className="w-full py-2.5 px-3 rounded-xl bg-[#082F64] hover:bg-[#0C4D96] disabled:opacity-40 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4 text-amber-300" />
+                  <span>Agregar</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-[#082F64] text-white text-[11px] uppercase tracking-wider">
+                    <th className="py-3 px-4 font-extrabold">Docente / Personal</th>
+                    <th className="py-3 px-4 font-extrabold">Correo Institucional / Personal</th>
+                    <th className="py-3 px-4 font-extrabold">Celular (+51)</th>
+                    <th className="py-3 px-4 font-extrabold text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 text-xs">
+                  {[...directorioJurado]
+                    .sort((a, b) => {
+                      const aFija = a.categoria === 'Copia Martes' ? 0 : 1;
+                      const bFija = b.categoria === 'Copia Martes' ? 0 : 1;
+                      if (aFija !== bFija) return aFija - bFija;
+                      return a.nombre.localeCompare(b.nombre, 'es');
+                    })
+                    .filter((ing) => {
+                      const q = normalizarNombreDocente(busquedaDocentesDir);
+                      if (!q) return true;
+                      return (
+                        normalizarNombreDocente(ing.nombre).includes(q) ||
+                        (ing.correo || '').toLowerCase().includes(q) ||
+                        (ing.telefono || '').includes(q)
+                      );
+                    })
+                    .map((ing) => {
+                      const enEdicion = editIngId === ing.id;
+                      return (
+                        <tr key={ing.id} className={enEdicion ? 'bg-blue-50/60' : 'hover:bg-slate-50/70'}>
+                          <td className="py-3 px-4 align-middle">
+                            {enEdicion ? (
+                              <input
+                                type="text"
+                                value={editIngNombre}
+                                onChange={(e) => setEditIngNombre(e.target.value)}
+                                className="w-full px-2.5 py-1.5 rounded-lg border border-blue-300 bg-white font-bold text-slate-900 text-xs"
+                              />
+                            ) : (
+                              <div className="font-bold text-slate-900">{ing.nombre}</div>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 align-middle">
+                            {enEdicion ? (
+                              <EmailDomainInput
+                                value={editIngCorreo}
+                                onChange={setEditIngCorreo}
+                                placeholder="usuario"
+                              />
+                            ) : ing.correo ? (
+                              <span className="font-mono text-emerald-700 font-semibold">
+                                {ing.correo}
+                              </span>
+                            ) : (
+                              <span className="text-amber-600 italic">Sin correo</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 align-middle">
+                            {enEdicion ? (
+                              <input
+                                type="tel"
+                                inputMode="numeric"
+                                maxLength={9}
+                                value={editIngTelefono}
+                                onChange={(e) => setEditIngTelefono(normalizarCelularPeru(e.target.value))}
+                                placeholder="948123456"
+                                className="w-32 px-2.5 py-1.5 rounded-lg border border-blue-300 bg-white font-mono text-xs font-bold"
+                              />
+                            ) : ing.telefono ? (
+                              <a
+                                href={`https://wa.me/51${normalizarCelularPeru(ing.telefono)}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 font-mono font-bold text-emerald-800"
+                              >
+                                <Phone className="w-3 h-3" />
+                                <span>{formatearCelularPeru(ing.telefono)}</span>
+                              </a>
+                            ) : (
+                              <span className="text-slate-400">—</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 align-middle text-right">
+                            {enEdicion ? (
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleGuardarEdicionDocenteGlobal(ing)}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer"
+                                >
+                                  <Check className="w-3.5 h-3.5" />
+                                  <span>Guardar</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditIngId('')}
+                                  className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 font-semibold text-xs cursor-pointer"
+                                >
+                                  Cancelar
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditIngId(ing.id);
+                                    setEditIngNombre(ing.nombre);
+                                    setEditIngCorreo(ing.correo || '');
+                                    setEditIngTelefono(normalizarCelularPeru(ing.telefono || ''));
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-blue-50 hover:border-blue-300 text-slate-700 hover:text-[#082F64] font-bold text-xs cursor-pointer"
+                                  title="Editar docente en todo el sistema"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                  <span>Editar</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setConfirmarEliminar({
+                                      tipo: 'jurado',
+                                      id: ing.id,
+                                      nombre: ing.nombre,
+                                      correo: ing.correo
+                                    })
+                                  }
+                                  className="p-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600 cursor-pointer"
+                                  title="Eliminar docente"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
           1. MATRIZ DE TRABAJO INTERACTIVA (ZERO-LEARNING CURVE · SEMÁFORO + 1 CLIC)
          ===================================================================== */}
-      {tab === 'seguimiento' && (
+      {tab === 'seguimiento' && subTabTesistas === 'padron' && (
         <div className="space-y-4">
           {/* Barra de Control Rápido: Buscador + Semáforos de Estado + Selector Matriz/Tarjetas + Nuevo */}
           <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -4685,170 +5086,6 @@ export const SecretariaLogisticsPage: React.FC = () => {
                       const correoLow = ing.correo.trim().toLowerCase();
                       const tieneCorreo = correoLow.includes('@');
                       const marcado = tieneCorreo && juradoChecks.includes(correoLow);
-                      const enEdicion = editIngId === ing.id;
-
-                      if (enEdicion) {
-                        const guardarEdicionIng = async () => {
-                          const nombreAnterior = ing.nombre;
-                          const nuevoNombre =
-                            formatearNombreDocenteTitleCase(editIngNombre) || ing.nombre;
-                          const nuevoCorreo = editIngCorreo.trim().toLowerCase();
-                          const actualizados = directorioJurado.map((item) =>
-                            item.id === ing.id
-                              ? { ...item, nombre: nuevoNombre, correo: nuevoCorreo }
-                              : item
-                          );
-                          setDirectorioJurado(actualizados);
-                          await logisticaSecretariaService.saveDirectorioJurado(actualizados);
-                          setEditIngId('');
-
-                          // Propagar el nuevo nombre en todo el sistema (Tesistas, Agenda y Flyer activo)
-                          if (nuevoNombre !== nombreAnterior) {
-                            const reemplazarSiCoincide = (actual: string) =>
-                              coincideDocente(actual, nombreAnterior) ? nuevoNombre : actual;
-
-                            let segCambio = false;
-                            const segSync = seguimientos.map((s) => {
-                              const nAsesor = reemplazarSiCoincide(s.asesor);
-                              const nPres = reemplazarSiCoincide(s.juradoPresidente);
-                              const nSec = reemplazarSiCoincide(s.juradoSecretario);
-                              const nVoc = reemplazarSiCoincide(s.juradoVocal);
-                              if (
-                                nAsesor !== s.asesor ||
-                                nPres !== s.juradoPresidente ||
-                                nSec !== s.juradoSecretario ||
-                                nVoc !== s.juradoVocal
-                              ) {
-                                segCambio = true;
-                                return {
-                                  ...s,
-                                  asesor: nAsesor,
-                                  juradoPresidente: nPres,
-                                  juradoSecretario: nSec,
-                                  juradoVocal: nVoc
-                                };
-                              }
-                              return s;
-                            });
-                            if (segCambio) {
-                              setSeguimientos(segSync);
-                              await logisticaSecretariaService.saveSeguimientos(segSync);
-                            }
-
-                            let sustCambio = false;
-                            const sustSync = sustentaciones.map((su) => {
-                              const nAsesor = reemplazarSiCoincide(su.asesor);
-                              const nPres = reemplazarSiCoincide(su.juradoPresidente);
-                              const nSec = reemplazarSiCoincide(su.juradoSecretario);
-                              const nVoc = reemplazarSiCoincide(su.juradoVocal);
-                              if (
-                                nAsesor !== su.asesor ||
-                                nPres !== su.juradoPresidente ||
-                                nSec !== su.juradoSecretario ||
-                                nVoc !== su.juradoVocal
-                              ) {
-                                sustCambio = true;
-                                return {
-                                  ...su,
-                                  asesor: nAsesor,
-                                  juradoPresidente: nPres,
-                                  juradoSecretario: nSec,
-                                  juradoVocal: nVoc
-                                };
-                              }
-                              return su;
-                            });
-                            if (sustCambio) {
-                              setSustentaciones(sustSync);
-                              await logisticaSecretariaService.saveSustentacionesJueves(sustSync);
-                            }
-
-                            if (flyerDatosActivos) {
-                              const fAsesor = reemplazarSiCoincide(flyerDatosActivos.asesor || '');
-                              const fPres = reemplazarSiCoincide(flyerDatosActivos.juradoPresidente);
-                              const fSec = reemplazarSiCoincide(flyerDatosActivos.juradoSecretario);
-                              const fVoc = reemplazarSiCoincide(flyerDatosActivos.juradoVocal);
-                              if (
-                                fAsesor !== (flyerDatosActivos.asesor || '') ||
-                                fPres !== flyerDatosActivos.juradoPresidente ||
-                                fSec !== flyerDatosActivos.juradoSecretario ||
-                                fVoc !== flyerDatosActivos.juradoVocal
-                              ) {
-                                await regenerarFlyerDesdeDatos(
-                                  {
-                                    ...flyerDatosActivos,
-                                    asesor: fAsesor,
-                                    juradoPresidente: fPres,
-                                    juradoSecretario: fSec,
-                                    juradoVocal: fVoc
-                                  },
-                                  true
-                                );
-                              }
-                            }
-                          }
-
-                          if (plantillaCorreoActiva === 'jurados') {
-                            seleccionarDestinatariosPorPlantilla('jurados', null, actualizados);
-                          } else if (correoLow && nuevoCorreo && juradoChecks.includes(correoLow)) {
-                            setJuradoChecks((prev) =>
-                              Array.from(
-                                new Set(prev.map((c) => (c === correoLow ? nuevoCorreo : c)))
-                              )
-                            );
-                          }
-                          agregarToast(
-                            'success',
-                            'Docente actualizado en todo el sistema',
-                            `${nuevoNombre}${nuevoCorreo ? ` (${nuevoCorreo})` : ''}`
-                          );
-                        };
-
-                        return (
-                          <div key={ing.id} className="p-2.5 bg-blue-50/70 space-y-1.5 text-xs">
-                            <input
-                              type="text"
-                              value={editIngNombre}
-                              onChange={(e) => setEditIngNombre(e.target.value)}
-                              className="w-full px-2 py-1 rounded-lg border border-slate-300 bg-white font-semibold"
-                            />
-                            <div className="flex items-center gap-1">
-                              <input
-                                type="email"
-                                value={editIngCorreo}
-                                onChange={(e) => setEditIngCorreo(e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    e.preventDefault();
-                                    guardarEdicionIng();
-                                  } else if (e.key === 'Escape') {
-                                    setEditIngId('');
-                                  }
-                                }}
-                                placeholder="correo@unitru.edu.pe"
-                                autoFocus
-                                className="flex-1 px-2 py-1 rounded-lg border border-slate-300 bg-white font-mono text-[11px]"
-                              />
-                              <button
-                                type="button"
-                                onClick={guardarEdicionIng}
-                                title="Guardar"
-                                className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer shrink-0"
-                              >
-                                <Check className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setEditIngId('')}
-                                title="Cancelar"
-                                className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-slate-700 cursor-pointer shrink-0"
-                              >
-                                <X className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      }
 
                       return (
                         <div
@@ -4885,97 +5122,28 @@ export const SecretariaLogisticsPage: React.FC = () => {
                                   {ing.correo}
                                 </div>
                               ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditIngId(ing.id);
-                                    setEditIngNombre(ing.nombre);
-                                    setEditIngCorreo('');
-                                  }}
-                                  className="text-[10px] font-semibold text-amber-700 hover:underline cursor-pointer"
-                                >
-                                  + Agregar correo @unitru.edu.pe
-                                </button>
+                                <div className="text-[10px] text-amber-600 italic">
+                                  Sin correo registrado
+                                </div>
                               )}
                             </div>
                           </label>
-
-                          <div className="flex items-center gap-0.5 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditIngId(ing.id);
-                                setEditIngNombre(ing.nombre);
-                                setEditIngCorreo(ing.correo || '');
-                              }}
-                              className="p-1 text-slate-400 hover:text-[#082F64] cursor-pointer"
-                              title="Editar nombre o correo"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setConfirmarEliminar({
-                                  tipo: 'jurado',
-                                  id: ing.id,
-                                  nombre: ing.nombre,
-                                  correo: ing.correo
-                                })
-                              }
-                              className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
-                              title="Eliminar ingeniero"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
                         </div>
                       );
                     })}
                 </div>
 
-                {/* Añadir Ingeniero */}
-                <div className="flex items-center gap-1.5 pt-1">
-                  <input
-                    type="text"
-                    value={nuevoIngNombre}
-                    onChange={(e) => setNuevoIngNombre(e.target.value)}
-                    placeholder="Ing. Nombre"
-                    className="w-2/5 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs"
-                  />
-                  <input
-                    type="email"
-                    value={nuevoIngCorreo}
-                    onChange={(e) => setNuevoIngCorreo(e.target.value)}
-                    placeholder="correo@unitru.edu.pe"
-                    className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-mono"
-                  />
+                <div className="flex justify-end pt-0.5">
                   <button
                     type="button"
-                    onClick={async () => {
-                      if (!nuevoIngCorreo.includes('@')) return;
-                      const nombreIngDefault =
-                        formatearNombreDocenteTitleCase(nuevoIngNombre) ||
-                        `Ing. ${nuevoIngCorreo.split('@')[0]}`;
-                      const nuevoIng: IngenieroJuradoItem = {
-                        id: `ing-${Date.now()}`,
-                        nombre: nombreIngDefault,
-                        correo: nuevoIngCorreo.trim().toLowerCase(),
-                        especialidad: 'Ingeniería Industrial',
-                        categoria: 'Docente UNT',
-                        activo: true
-                      };
-                      const actualizados = [nuevoIng, ...directorioJurado];
-                      setDirectorioJurado(actualizados);
-                      await logisticaSecretariaService.saveDirectorioJurado(actualizados);
-                      setJuradoChecks((prev) => [...prev, nuevoIng.correo]);
-                      setNuevoIngNombre('');
-                      setNuevoIngCorreo('');
-                      agregarToast('success', 'Ingeniero Agregado', `Se agregó a ${nuevoIng.nombre}.`);
+                    onClick={() => {
+                      setSubTabTesistas('docentes');
+                      setTab('seguimiento');
                     }}
-                    className="px-2.5 py-1.5 rounded-lg bg-emerald-700 text-white font-bold text-xs cursor-pointer shrink-0"
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#082F64] hover:underline cursor-pointer"
                   >
-                    +
+                    <Edit3 className="w-3 h-3" />
+                    <span>Gestionar o editar docentes y jurados ↗</span>
                   </button>
                 </div>
               </div>
