@@ -514,6 +514,30 @@ export const INITIAL_DIRECTORIO_JURADO: IngenieroJuradoItem[] = [
     especialidad: 'Ingeniería Industrial',
     categoria: 'Docente UNT',
     activo: true
+  },
+  {
+    id: 'ing-unt-27',
+    nombre: 'Lic. Estela Villanueva Camacho (Departamento)',
+    correo: 'evillanuevac@unitru.edu.pe',
+    especialidad: 'Departamento Académico de Ingeniería Industrial',
+    categoria: 'Copia Martes',
+    activo: true
+  },
+  {
+    id: 'ing-unt-28',
+    nombre: 'Ms. Elmo Linder Cruzado Oliva (Cómputo)',
+    correo: 'ecruzado@unitru.edu.pe',
+    especialidad: 'Personal de Cómputo y Auditorio',
+    categoria: 'Copia Martes',
+    activo: true
+  },
+  {
+    id: 'ing-unt-29',
+    nombre: 'Srta. Rosa Flor Anticona Tantaleán',
+    correo: 'ranticonat@unitru.edu.pe',
+    especialidad: 'Apoyo Administrativo — Ingeniería Industrial',
+    categoria: 'Copia Martes',
+    activo: true
   }
 ];
 

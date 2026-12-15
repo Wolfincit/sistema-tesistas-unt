@@ -241,6 +241,10 @@ export const SecretariaLogisticsPage: React.FC = () => {
   const [directorioJurado, setDirectorioJurado] = useState<IngenieroJuradoItem[]>(() =>
     logisticaSecretariaService.getDirectorioJurado()
   );
+  const docentesJuradoOpciones = useMemo(
+    () => directorioJurado.filter((ing) => ing.categoria !== 'Copia Martes'),
+    [directorioJurado]
+  );
   const [sustentaciones, setSustentaciones] = useState<SustentacionJuevesItem[]>(() =>
     logisticaSecretariaService.getSustentacionesJueves()
   );
@@ -1099,7 +1103,12 @@ export const SecretariaLogisticsPage: React.FC = () => {
   const [flyerPreview, setFlyerPreview] = useState<string>('');
   const [flyerNombre, setFlyerNombre] = useState<string>('');
   const [tesistasChecks, setTesistasChecks] = useState<string[]>([]);
-  const [juradoChecks, setJuradoChecks] = useState<string[]>([]);
+  const [juradoChecks, setJuradoChecks] = useState<string[]>(() =>
+    logisticaSecretariaService
+      .getDirectorioJurado()
+      .filter((ing) => ing.categoria === 'Copia Martes' && ing.correo.includes('@'))
+      .map((ing) => ing.correo.trim().toLowerCase())
+  );
   const [busquedaTesistaCheck, setBusquedaTesistaCheck] = useState<string>('');
   const [mostrarTodosTesistasCheck, setMostrarTodosTesistasCheck] = useState<boolean>(false);
   const [editCorreoTesista, setEditCorreoTesista] = useState<{
@@ -1253,6 +1262,10 @@ export const SecretariaLogisticsPage: React.FC = () => {
           .filter((c) => c.includes('@'))
       : [];
 
+    const correosCopiaFija = directorioActual
+      .filter((ing) => ing.correo.includes('@') && ing.categoria === 'Copia Martes')
+      .map((ing) => ing.correo.trim().toLowerCase());
+
     const correosJuradoMatch = directorioActual
       .filter(
         (ing) =>
@@ -1264,10 +1277,10 @@ export const SecretariaLogisticsPage: React.FC = () => {
 
     if (tipo === 'jurados') {
       setTesistasChecks([]);
-      setJuradoChecks(Array.from(new Set(correosJuradoMatch)));
+      setJuradoChecks(Array.from(new Set([...correosCopiaFija, ...correosJuradoMatch])));
     } else {
       setTesistasChecks(Array.from(new Set(correosTesista)));
-      setJuradoChecks([]);
+      setJuradoChecks(Array.from(new Set(correosCopiaFija)));
     }
   };
 
@@ -4647,7 +4660,13 @@ export const SecretariaLogisticsPage: React.FC = () => {
                 />
 
                 <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
-                  {directorioJurado
+                  {[...directorioJurado]
+                    .sort((a, b) => {
+                      const aFija = a.categoria === 'Copia Martes' ? 0 : 1;
+                      const bFija = b.categoria === 'Copia Martes' ? 0 : 1;
+                      if (aFija !== bFija) return aFija - bFija;
+                      return a.nombre.localeCompare(b.nombre, 'es');
+                    })
                     .filter((ing) => {
                       const q = normalizarNombreDocente(busquedaJuradoCheck);
                       if (!q) return true;
@@ -4762,7 +4781,14 @@ export const SecretariaLogisticsPage: React.FC = () => {
                               className="w-4 h-4 rounded text-emerald-600 cursor-pointer disabled:opacity-40"
                             />
                             <div className="min-w-0">
-                              <div className="font-bold text-slate-900 truncate">{ing.nombre}</div>
+                              <div className="font-bold text-slate-900 truncate flex items-center gap-1.5">
+                                <span className="truncate">{ing.nombre}</span>
+                                {ing.categoria === 'Copia Martes' && (
+                                  <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9px] font-black shrink-0">
+                                    Copia fija
+                                  </span>
+                                )}
+                              </div>
                               {tieneCorreo ? (
                                 <div className="font-mono text-[11px] text-emerald-700 truncate">
                                   {ing.correo}
@@ -5176,7 +5202,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                   <IngenieroCombobox
                     value={calPresidente}
                     onChange={setCalPresidente}
-                    options={directorioJurado}
+                    options={docentesJuradoOpciones}
                     excludeNames={[calSecretario, calVocal, calAsesor]}
                     onAgregarNuevo={handleAgregarIngenieroDesdeSelector}
                     placeholder="Elegir o escribir Jurado 1..."
@@ -5187,7 +5213,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                   <IngenieroCombobox
                     value={calSecretario}
                     onChange={setCalSecretario}
-                    options={directorioJurado}
+                    options={docentesJuradoOpciones}
                     excludeNames={[calPresidente, calVocal, calAsesor]}
                     onAgregarNuevo={handleAgregarIngenieroDesdeSelector}
                     placeholder="Elegir o escribir Jurado 2..."
@@ -5198,7 +5224,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                   <IngenieroCombobox
                     value={calVocal}
                     onChange={setCalVocal}
-                    options={directorioJurado}
+                    options={docentesJuradoOpciones}
                     excludeNames={[calPresidente, calSecretario, calAsesor]}
                     onAgregarNuevo={handleAgregarIngenieroDesdeSelector}
                     placeholder="Elegir o escribir Jurado 3..."
@@ -5209,7 +5235,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                   <IngenieroCombobox
                     value={calAsesor}
                     onChange={setCalAsesor}
-                    options={directorioJurado}
+                    options={docentesJuradoOpciones}
                     excludeNames={[calPresidente, calSecretario, calVocal]}
                     onAgregarNuevo={handleAgregarIngenieroDesdeSelector}
                     accent="blue"
@@ -5577,7 +5603,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                   <IngenieroCombobox
                     value={formPresidente}
                     onChange={setFormPresidente}
-                    options={directorioJurado}
+                    options={docentesJuradoOpciones}
                     excludeNames={[formSecretario, formVocal, formAsesor]}
                     onAgregarNuevo={handleAgregarIngenieroDesdeSelector}
                     placeholder="Elegir o escribir Jurado 1..."
@@ -5588,7 +5614,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                   <IngenieroCombobox
                     value={formSecretario}
                     onChange={setFormSecretario}
-                    options={directorioJurado}
+                    options={docentesJuradoOpciones}
                     excludeNames={[formPresidente, formVocal, formAsesor]}
                     onAgregarNuevo={handleAgregarIngenieroDesdeSelector}
                     placeholder="Elegir o escribir Jurado 2..."
@@ -5599,7 +5625,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                   <IngenieroCombobox
                     value={formVocal}
                     onChange={setFormVocal}
-                    options={directorioJurado}
+                    options={docentesJuradoOpciones}
                     excludeNames={[formPresidente, formSecretario, formAsesor]}
                     onAgregarNuevo={handleAgregarIngenieroDesdeSelector}
                     placeholder="Elegir o escribir Jurado 3..."
@@ -5610,7 +5636,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                   <IngenieroCombobox
                     value={formAsesor}
                     onChange={setFormAsesor}
-                    options={directorioJurado}
+                    options={docentesJuradoOpciones}
                     excludeNames={[formPresidente, formSecretario, formVocal]}
                     onAgregarNuevo={handleAgregarIngenieroDesdeSelector}
                     accent="blue"
