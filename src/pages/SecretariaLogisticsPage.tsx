@@ -259,7 +259,20 @@ export const SecretariaLogisticsPage: React.FC = () => {
       setDirectorioJurado(logisticaSecretariaService.getDirectorioJurado());
       setSustentaciones(logisticaSecretariaService.getSustentacionesJueves());
       setHistorialChat(logisticaSecretariaService.getHistorialDespachos());
-      setConfigColacion(logisticaSecretariaService.getConfigColacion());
+      const cfgFresca = logisticaSecretariaService.getConfigColacion();
+      setConfigColacion(cfgFresca);
+      if (cfgFresca.directorNombre?.trim()) {
+        setDirectorFlyerNombre(cfgFresca.directorNombre.trim());
+        try {
+          localStorage.setItem('unt_flyer_director_nombre', cfgFresca.directorNombre.trim());
+        } catch {}
+      }
+      if (cfgFresca.directorCargo?.trim()) {
+        setDirectorFlyerCargo(cfgFresca.directorCargo.trim());
+        try {
+          localStorage.setItem('unt_flyer_director_cargo', cfgFresca.directorCargo.trim());
+        } catch {}
+      }
     }
   }, [cargando]);
 
@@ -1315,18 +1328,72 @@ export const SecretariaLogisticsPage: React.FC = () => {
   const [mostrarAjustesFlyer, setMostrarAjustesFlyer] = useState<boolean>(false);
   const [directorFlyerNombre, setDirectorFlyerNombre] = useState<string>(() => {
     try {
-      return localStorage.getItem('unt_flyer_director_nombre') || 'Ms. Angel Hernández Molina';
+      const cfg = logisticaSecretariaService.getConfigColacion();
+      return (
+        cfg.directorNombre?.trim() ||
+        localStorage.getItem('unt_flyer_director_nombre') ||
+        'Ms. Angel Hernández Molina'
+      );
     } catch {
       return 'Ms. Angel Hernández Molina';
     }
   });
   const [directorFlyerCargo, setDirectorFlyerCargo] = useState<string>(() => {
     try {
-      return localStorage.getItem('unt_flyer_director_cargo') || 'Director (e) de Escuela de Ingeniería Industrial';
+      const cfg = logisticaSecretariaService.getConfigColacion();
+      return (
+        cfg.directorCargo?.trim() ||
+        localStorage.getItem('unt_flyer_director_cargo') ||
+        'Director (e) de Escuela de Ingeniería Industrial'
+      );
     } catch {
       return 'Director (e) de Escuela de Ingeniería Industrial';
     }
   });
+  const directorCloudTimerRef = useRef<number | null>(null);
+  const [guardandoDirectorNube, setGuardandoDirectorNube] = useState<boolean>(false);
+  const [editandoDirector, setEditandoDirector] = useState<boolean>(false);
+
+  useEffect(() => {
+    return () => {
+      if (directorCloudTimerRef.current !== null) {
+        window.clearTimeout(directorCloudTimerRef.current);
+      }
+    };
+  }, []);
+
+  const persistirDirectorEnNube = (nombre: string, cargo: string, inmediato = false) => {
+    if (directorCloudTimerRef.current !== null) {
+      window.clearTimeout(directorCloudTimerRef.current);
+      directorCloudTimerRef.current = null;
+    }
+    const ejecutar = () => {
+      const nombreLimpio = nombre.trim() || 'Ms. Angel Hernández Molina';
+      const cargoLimpio = cargo.trim() || 'Director (e) de Escuela de Ingeniería Industrial';
+      const cfgActual = logisticaSecretariaService.getConfigColacion();
+      if (
+        cfgActual.directorNombre === nombreLimpio &&
+        cfgActual.directorCargo === cargoLimpio
+      ) {
+        return;
+      }
+      const nextCfg: ConfigColacion = {
+        ...cfgActual,
+        directorNombre: nombreLimpio,
+        directorCargo: cargoLimpio
+      };
+      setConfigColacion(nextCfg);
+      setGuardandoDirectorNube(true);
+      logisticaSecretariaService
+        .saveConfigColacion(nextCfg)
+        .finally(() => setGuardandoDirectorNube(false));
+    };
+    if (inmediato) {
+      ejecutar();
+    } else {
+      directorCloudTimerRef.current = window.setTimeout(ejecutar, 700);
+    }
+  };
 
   const agregarCorreoManual = () => {
     const candidatos = inputCorreoManual
@@ -1361,8 +1428,8 @@ export const SecretariaLogisticsPage: React.FC = () => {
     jurado2: datos.juradoSecretario,
     jurado3: datos.juradoVocal,
     asesor: datos.asesor || '',
-    directorNombre: directorFlyerNombre,
-    directorCargo: directorFlyerCargo,
+    directorNombre: datos.directorNombre ?? directorFlyerNombre,
+    directorCargo: datos.directorCargo ?? directorFlyerCargo,
     secretariaNombre: 'Celia Chau Muñoz'
   });
 
@@ -3514,6 +3581,119 @@ export const SecretariaLogisticsPage: React.FC = () => {
                 onSubmit={handleEnviarAnuncioYFlyer}
                 className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-4 text-xs"
               >
+                {/* Configuración global del Director de Escuela (plegable para evitar ediciones accidentales) */}
+                <div className="px-3 py-2 rounded-2xl bg-slate-50 border border-slate-200 text-left space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 min-w-0">
+                      <span className="font-bold text-slate-500">Director:</span>
+                      <span className="font-extrabold text-slate-900 truncate">
+                        {directorFlyerNombre || 'Ms. Angel Hernández Molina'}
+                      </span>
+                      <span className="text-slate-300">·</span>
+                      <span className="text-slate-500 truncate">
+                        {directorFlyerCargo || 'Director (e) de Escuela de Ingeniería Industrial'}
+                      </span>
+                      {guardandoDirectorNube && (
+                        <span className="text-[10px] font-semibold text-emerald-700">
+                          (guardando…)
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (editandoDirector) {
+                          persistirDirectorEnNube(directorFlyerNombre, directorFlyerCargo, true);
+                          setEditandoDirector(false);
+                        } else {
+                          setEditandoDirector(true);
+                        }
+                      }}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-all shrink-0 ${
+                        editandoDirector
+                          ? 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-2xs'
+                          : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      {editandoDirector ? (
+                        <>
+                          <Check className="w-3 h-3" />
+                          <span>Listo</span>
+                        </>
+                      ) : (
+                        <>
+                          <Edit3 className="w-3 h-3" />
+                          <span>Cambiar Director</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {editandoDirector && (
+                    <div className="pt-2 border-t border-slate-200/80 grid grid-cols-1 sm:grid-cols-2 gap-2.5 animate-in fade-in">
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-600 mb-1">
+                          Director de Escuela{' '}
+                          <span className="font-normal text-emerald-700">
+                            (se aplica a todos los flyers)
+                          </span>
+                        </label>
+                        <input
+                          type="text"
+                          value={directorFlyerNombre}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setDirectorFlyerNombre(val);
+                            try {
+                              localStorage.setItem('unt_flyer_director_nombre', val);
+                            } catch {}
+                            persistirDirectorEnNube(val, directorFlyerCargo, false);
+                            if (flyerDatosActivos) {
+                              regenerarFlyerDesdeDatos(
+                                { ...flyerDatosActivos, directorNombre: val },
+                                false
+                              );
+                            }
+                          }}
+                          onBlur={(e) => {
+                            persistirDirectorEnNube(e.target.value, directorFlyerCargo, true);
+                          }}
+                          placeholder="Ej. Ms. Angel Hernández Molina"
+                          className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#004AAD]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-600 mb-1">
+                          Cargo del Director
+                        </label>
+                        <input
+                          type="text"
+                          value={directorFlyerCargo}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setDirectorFlyerCargo(val);
+                            try {
+                              localStorage.setItem('unt_flyer_director_cargo', val);
+                            } catch {}
+                            persistirDirectorEnNube(directorFlyerNombre, val, false);
+                            if (flyerDatosActivos) {
+                              regenerarFlyerDesdeDatos(
+                                { ...flyerDatosActivos, directorCargo: val },
+                                false
+                              );
+                            }
+                          }}
+                          onBlur={(e) => {
+                            persistirDirectorEnNube(directorFlyerNombre, e.target.value, true);
+                          }}
+                          placeholder="Ej. Director (e) de Escuela de Ingeniería Industrial"
+                          className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-[#004AAD]"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
                 {/* Barra limpia de modos de Flyer: Invitación Normal · Reprogramación · Agradecimiento (Facebook) */}
                 {flyerDatosActivos && (
                   <div className="p-2.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 text-left">
@@ -3636,7 +3816,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-bold text-slate-600 cursor-pointer"
                         >
                           <Settings className="w-3 h-3" />
-                          <span>{mostrarAjustesFlyer ? 'Ocultar' : 'Editar Director / Fecha'}</span>
+                          <span>{mostrarAjustesFlyer ? 'Ocultar' : 'Editar Fecha / Hora / Lugar'}</span>
                         </button>
                       )}
                     </div>
@@ -3884,51 +4064,6 @@ export const SecretariaLogisticsPage: React.FC = () => {
                                 )
                               }
                               className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          <div>
-                            <label className="block text-[10px] font-bold text-slate-500 mb-0.5">
-                              Director de Escuela
-                            </label>
-                            <input
-                              type="text"
-                              value={flyerDatosActivos.directorNombre ?? directorFlyerNombre}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setDirectorFlyerNombre(val);
-                                try {
-                                  localStorage.setItem('unt_flyer_director_nombre', val);
-                                } catch {}
-                                regenerarFlyerDesdeDatos(
-                                  { ...flyerDatosActivos, directorNombre: val },
-                                  false
-                                );
-                              }}
-                              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[10px] font-bold text-slate-500 mb-0.5">
-                              Cargo del Director
-                            </label>
-                            <input
-                              type="text"
-                              value={flyerDatosActivos.directorCargo ?? directorFlyerCargo}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setDirectorFlyerCargo(val);
-                                try {
-                                  localStorage.setItem('unt_flyer_director_cargo', val);
-                                } catch {}
-                                regenerarFlyerDesdeDatos(
-                                  { ...flyerDatosActivos, directorCargo: val },
-                                  false
-                                );
-                              }}
-                              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
                             />
                           </div>
                         </div>

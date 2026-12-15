@@ -705,16 +705,36 @@ export async function generarFlyerOficialPng(data: FlyerSustentacionInput): Prom
     ctx.drawImage(logoInd, logoCx - drawW / 2, logoCy - drawH / 2, drawW, drawH);
   }
 
-  // Estampar Director de Escuela dinámico (centrado en la barra inferior)
+  // Estampar Director de Escuela dinámico (centrado en la barra inferior con autoajuste para evitar choques con el año)
   const dirNombre =
     formatearNombreDocenteTitleCase(data.directorNombre) || DEFAULT_DIRECTOR_NOMBRE;
   const dirCargo = String(data.directorCargo || DEFAULT_DIRECTOR_CARGO).trim();
   ctx.textAlign = 'center';
   ctx.fillStyle = '#10107A';
-  ctx.font = '800 24px Poppins, "Segoe UI", Arial, sans-serif';
-  ctx.fillText(dirNombre, 640, 847);
-  ctx.font = '800 23px Poppins, "Segoe UI", Arial, sans-serif';
-  ctx.fillText(dirCargo, 640, 879);
+  drawFittedSingleLine(
+    ctx,
+    dirNombre,
+    640,
+    847,
+    760,
+    '800 24px Poppins, "Segoe UI", Arial, sans-serif',
+    15,
+    24,
+    '800',
+    'Poppins, "Segoe UI", Arial, sans-serif'
+  );
+  drawFittedSingleLine(
+    ctx,
+    dirCargo,
+    640,
+    879,
+    760,
+    '800 23px Poppins, "Segoe UI", Arial, sans-serif',
+    14,
+    23,
+    '800',
+    'Poppins, "Segoe UI", Arial, sans-serif'
+  );
 
   // Estampar el año dinámico en la esquina inferior derecha (se actualiza automáticamente según la fecha)
   const anioDinamico = extraerAnio(data.fechaJueves);

@@ -185,6 +185,8 @@ export interface ConfigColacion {
   fechaLimiteCarpeta: string; // YYYY-MM-DD
   fechaCeremonia: string;     // YYYY-MM-DD
   whatsappSecretaria?: string; // Número o enlace wa.me configurado por Secretaría
+  directorNombre?: string;     // Director(a) de Escuela vigente (persistido globalmente en nube)
+  directorCargo?: string;      // Cargo oficial del Director(a) para flyers y WhatsApp
 }
 
 export interface IngenieroJuradoItem {
