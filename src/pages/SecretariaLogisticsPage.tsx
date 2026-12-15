@@ -1410,7 +1410,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
       setJuradoChecks(Array.from(new Set([...correosCopiaFija, ...correosJuradoMatch])));
     } else {
       setTesistasChecks(Array.from(new Set(correosTesista)));
-      setJuradoChecks(Array.from(new Set(correosCopiaFija)));
+      setJuradoChecks([]);
     }
   };
 
@@ -3552,8 +3552,8 @@ export const SecretariaLogisticsPage: React.FC = () => {
           )}
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            {/* IZQUIERDA (7 cols): PASO 1 (SUBIR FLYER / ANUNCIO) Y PASO 3 (ENVIAR) */}
-            <div className="lg:col-span-7 space-y-4">
+            {/* IZQUIERDA (8 cols): PASO 1 (SUBIR FLYER / ANUNCIO) Y PASO 3 (ENVIAR) */}
+            <div className="lg:col-span-8 space-y-4">
               <form
                 onSubmit={handleEnviarAnuncioYFlyer}
                 className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-4 text-xs"
@@ -4060,7 +4060,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                           const delta = e.deltaY < 0 ? 0.1 : -0.1;
                           actualizarEncuadreFoto(fotoOffsetX, fotoOffsetY, fotoZoom + delta);
                         }}
-                        className={`max-h-72 w-auto mx-auto rounded-xl border border-slate-200 shadow-xs select-none ${
+                        className={`w-full max-w-[780px] max-h-[600px] h-auto object-contain mx-auto rounded-xl border border-slate-200 shadow-sm select-none ${
                           flyerDatosActivos?.tipo === 'agradecimiento' && fotoAgradecimientoUrl
                             ? 'cursor-grab active:cursor-grabbing touch-none'
                             : ''
@@ -4669,8 +4669,8 @@ export const SecretariaLogisticsPage: React.FC = () => {
               )}
             </div>
 
-            {/* DERECHA (5 cols): PASO 2 — SELECCIONAR CORREOS (TESISTAS Y JURADO SINCRONIZADOS) */}
-            <div className="lg:col-span-5 space-y-4">
+            {/* DERECHA (4 cols): PASO 2 — SELECCIONAR CORREOS (TESISTAS Y JURADO SINCRONIZADOS) */}
+            <div className="lg:col-span-4 space-y-4">
               {/* LISTA 1: TESISTAS (FILTRADA AUTOMÁTICAMENTE AL FLYER ACTIVO PARA EVITAR ENVÍOS CRUZADOS) */}
               {(() => {
                 const segActivoDespacho =
@@ -5046,9 +5046,11 @@ export const SecretariaLogisticsPage: React.FC = () => {
                       type="button"
                       onClick={() =>
                         setJuradoChecks(
-                          directorioJurado
-                            .filter((j) => j.categoria === 'Copia Martes' && j.correo.includes('@'))
-                            .map((j) => j.correo.trim().toLowerCase())
+                          plantillaCorreoActiva === 'jurados'
+                            ? directorioJurado
+                                .filter((j) => j.categoria === 'Copia Martes' && j.correo.includes('@'))
+                                .map((j) => j.correo.trim().toLowerCase())
+                            : []
                         )
                       }
                       className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-500 cursor-pointer"
