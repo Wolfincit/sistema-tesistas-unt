@@ -1502,18 +1502,75 @@ export const SecretariaLogisticsPage: React.FC = () => {
       }
     }
 
-    if (parcial.fechaJueves) {
+    if (parcial.fechaJueves || parcial.lugar !== undefined) {
       const idxSeg = seguimientos.findIndex(
         (s) =>
           (Boolean(tesistaDespachoActivoId) && s.id === tesistaDespachoActivoId) ||
           (Boolean(claveActiva) && normalizarClaveNombre(s.tesistaNombre) === claveActiva)
       );
-      if (idxSeg >= 0 && seguimientos[idxSeg].fechaSustentacionProgramada !== parcial.fechaJueves) {
-        const segActualizados = seguimientos.map((s, i) =>
-          i === idxSeg ? { ...s, fechaSustentacionProgramada: parcial.fechaJueves } : s
+      if (idxSeg >= 0) {
+        const prevSeg = seguimientos[idxSeg];
+        const nextFecha = parcial.fechaJueves || prevSeg.fechaSustentacionProgramada;
+        const nextLugar =
+          parcial.lugar !== undefined ? parcial.lugar : prevSeg.ubicacionFisica;
+        if (
+          nextFecha !== prevSeg.fechaSustentacionProgramada ||
+          nextLugar !== prevSeg.ubicacionFisica
+        ) {
+          const segActualizados = seguimientos.map((s, i) =>
+            i === idxSeg
+              ? {
+                  ...s,
+                  fechaSustentacionProgramada: nextFecha,
+                  ubicacionFisica: nextLugar
+                }
+              : s
+          );
+          setSeguimientos(segActualizados);
+          await logisticaSecretariaService.saveSeguimientos(segActualizados);
+        }
+      }
+    }
+  };
+
+  const sincronizarGeneroOModalidadFlyer = async (parcial: {
+    tesistaGenero?: GeneroBachiller;
+    tesista2Genero?: GeneroBachiller;
+    modalidadTrabajo?: ModalidadTrabajoId;
+  }) => {
+    const claveActiva = normalizarClaveNombre(flyerDatosActivos?.tesistaNombre);
+    const idxSeg = seguimientos.findIndex(
+      (s) =>
+        (Boolean(tesistaDespachoActivoId) && s.id === tesistaDespachoActivoId) ||
+        (Boolean(claveActiva) && normalizarClaveNombre(s.tesistaNombre) === claveActiva)
+    );
+    if (idxSeg >= 0) {
+      const segActualizados = seguimientos.map((s, i) =>
+        i === idxSeg
+          ? {
+              ...s,
+              ...(parcial.tesistaGenero ? { tesistaGenero: parcial.tesistaGenero } : {}),
+              ...(parcial.tesista2Genero ? { tesista2Genero: parcial.tesista2Genero } : {}),
+              ...(parcial.modalidadTrabajo ? { modalidadTrabajo: parcial.modalidadTrabajo } : {})
+            }
+          : s
+      );
+      setSeguimientos(segActualizados);
+      await logisticaSecretariaService.saveSeguimientos(segActualizados);
+    }
+
+    if (parcial.modalidadTrabajo) {
+      const idxSust = sustentaciones.findIndex(
+        (s) =>
+          (Boolean(tesistaDespachoActivoId) && s.tesistaId === tesistaDespachoActivoId) ||
+          (Boolean(claveActiva) && normalizarClaveNombre(s.tesistaNombre) === claveActiva)
+      );
+      if (idxSust >= 0) {
+        const sustActualizadas = sustentaciones.map((s, i) =>
+          i === idxSust ? { ...s, modalidadTrabajo: parcial.modalidadTrabajo } : s
         );
-        setSeguimientos(segActualizados);
-        await logisticaSecretariaService.saveSeguimientos(segActualizados);
+        setSustentaciones(sustActualizadas);
+        await logisticaSecretariaService.saveSustentacionesJueves(sustActualizadas);
       }
     }
   };
@@ -1596,10 +1653,29 @@ export const SecretariaLogisticsPage: React.FC = () => {
     lugarJueves?: string,
     tipoFlyer: TipoFlyerInvitacion = 'normal'
   ) => {
-    const fechaStr = fechaJueves || seg.fechaSustentacionProgramada || obtenerProximoJuevesPeruIso();
-    const horarioStr = horarioJueves || '11:00 a.m.';
-    const lugarStr = lugarJueves || 'Auditorio de la Escuela de Ingeniería Industrial';
-    const modSeg: ModalidadTrabajoId = seg.modalidadTrabajo || 'tesis';
+    const claveSeg = normalizarClaveNombre(seg.tesistaNombre);
+    const sustMatch = sustentaciones.find(
+      (s) =>
+        (Boolean(seg.id) && s.tesistaId === seg.id) ||
+        (Boolean(claveSeg) && normalizarClaveNombre(s.tesistaNombre) === claveSeg)
+    );
+    const lugarGuardadoSeg =
+      seg.ubicacionFisica && seg.ubicacionFisica !== 'Escuela de Ingeniería Industrial'
+        ? seg.ubicacionFisica
+        : '';
+
+    const fechaStr =
+      fechaJueves ||
+      sustMatch?.fecha ||
+      seg.fechaSustentacionProgramada ||
+      obtenerProximoJuevesPeruIso();
+    const horarioStr = horarioJueves || sustMatch?.horario || '11:00 a.m.';
+    const lugarStr =
+      lugarJueves ||
+      sustMatch?.aulaOAuditorio ||
+      lugarGuardadoSeg ||
+      'Auditorio de la Escuela de Ingeniería Industrial';
+    const modSeg: ModalidadTrabajoId = seg.modalidadTrabajo || sustMatch?.modalidadTrabajo || 'tesis';
     const gen1Auto: GeneroBachiller =
       seg.tesistaGenero || detectarGeneroPorNombre(seg.tesistaNombre);
     const gen2Auto: GeneroBachiller | undefined = seg.tesista2Nombre
@@ -1900,6 +1976,19 @@ export const SecretariaLogisticsPage: React.FC = () => {
       setCalSecretario(found.juradoSecretario);
       setCalVocal(found.juradoVocal);
       setCalModalidad(found.modalidadTrabajo || 'tesis');
+      const sustExist = sustentaciones.find(
+        (s) =>
+          s.tesistaId === found.id ||
+          normalizarClaveNombre(s.tesistaNombre) === normalizarClaveNombre(found.tesistaNombre)
+      );
+      if (sustExist?.aulaOAuditorio) {
+        setCalLugar(sustExist.aulaOAuditorio);
+      } else if (found.ubicacionFisica && found.ubicacionFisica !== 'Escuela de Ingeniería Industrial') {
+        setCalLugar(found.ubicacionFisica);
+      }
+      if (sustExist?.horario) {
+        setCalHorario(sustExist.horario);
+      }
     }
   };
 
@@ -3230,6 +3319,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                                       { ...flyerDatosActivos, tipo: 'agradecimiento', generoBachiller: 'masculino' },
                                       false
                                     );
+                                    sincronizarGeneroOModalidadFlyer({ tesistaGenero: 'masculino' }).catch(() => {});
                                   }}
                                   className={`px-2 py-1 rounded-md text-[10px] font-extrabold cursor-pointer ${
                                     generoBachiller === 'masculino'
@@ -3247,6 +3337,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                                       { ...flyerDatosActivos, tipo: 'agradecimiento', generoBachiller: 'femenino' },
                                       false
                                     );
+                                    sincronizarGeneroOModalidadFlyer({ tesistaGenero: 'femenino' }).catch(() => {});
                                   }}
                                   className={`px-2 py-1 rounded-md text-[10px] font-extrabold cursor-pointer ${
                                     generoBachiller === 'femenino'
@@ -3273,6 +3364,10 @@ export const SecretariaLogisticsPage: React.FC = () => {
                                       },
                                       false
                                     );
+                                    sincronizarGeneroOModalidadFlyer({
+                                      tesistaGenero: 'masculino',
+                                      tesista2Genero: 'masculino'
+                                    }).catch(() => {});
                                   }}
                                   className={`px-2 py-1 rounded-md text-[10px] font-extrabold cursor-pointer ${
                                     !(generoBachiller === 'femenino' && generoSegundoBachiller === 'femenino')
@@ -3296,6 +3391,10 @@ export const SecretariaLogisticsPage: React.FC = () => {
                                       },
                                       false
                                     );
+                                    sincronizarGeneroOModalidadFlyer({
+                                      tesistaGenero: 'femenino',
+                                      tesista2Genero: 'femenino'
+                                    }).catch(() => {});
                                   }}
                                   className={`px-2 py-1 rounded-md text-[10px] font-extrabold cursor-pointer ${
                                     generoBachiller === 'femenino' && generoSegundoBachiller === 'femenino'
@@ -3319,6 +3418,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                                   false,
                                   'tesis'
                                 );
+                                sincronizarGeneroOModalidadFlyer({ modalidadTrabajo: 'tesis' }).catch(() => {});
                               }}
                               className={`px-2 py-1 rounded-md text-[10px] font-extrabold cursor-pointer ${
                                 modalidadDespacho === 'tesis'
@@ -3337,6 +3437,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                                   false,
                                   'suficiencia'
                                 );
+                                sincronizarGeneroOModalidadFlyer({ modalidadTrabajo: 'suficiencia' }).catch(() => {});
                               }}
                               className={`px-2 py-1 rounded-md text-[10px] font-extrabold cursor-pointer ${
                                 modalidadDespacho === 'suficiencia'
