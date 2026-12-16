@@ -27,6 +27,8 @@ export interface UploadedAudioResponse {
   storage: 'google-drive' | 'local';
 }
 
+let lastDbStateEtag: string | null = null;
+
 export const driveApiService = {
   async getStatus(): Promise<DriveStatusInfo | null> {
     try {
@@ -100,8 +102,15 @@ export const driveApiService = {
     collections: Record<string, any>;
   } | null> {
     try {
-      const res = await fetch(`/api/db/state${force ? '?force=1' : ''}`);
+      const headers: Record<string, string> = {};
+      if (!force && lastDbStateEtag) {
+        headers['If-None-Match'] = lastDbStateEtag;
+      }
+      const res = await fetch(`/api/db/state${force ? '?force=1' : ''}`, { headers });
+      if (res.status === 304) return null;
       if (!res.ok) return null;
+      const etag = res.headers.get('etag');
+      if (etag) lastDbStateEtag = etag;
       return await res.json();
     } catch {
       return null;

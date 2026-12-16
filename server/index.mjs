@@ -497,7 +497,39 @@ export async function handleApiRequest(req, res) {
     try {
       const force = urlObj.searchParams.get('force') === '1';
       const state = await getDbState({ forceDrivePull: force, origin: getRequestOrigin(req) });
-      sendJson(res, 200, state);
+      // Aligerar historialDespachos legados que contenían PNGs base64 (>20 KB) para evitar consumo excesivo de ancho de banda
+      const compactState =
+        state?.collections && Array.isArray(state.collections.historialDespachos)
+          ? {
+              ...state,
+              collections: {
+                ...state.collections,
+                historialDespachos: state.collections.historialDespachos.map((item) =>
+                  item && typeof item.flyerDataUrl === 'string' && item.flyerDataUrl.length > 20000
+                    ? { ...item, flyerDataUrl: undefined }
+                    : item
+                )
+              }
+            }
+          : state;
+      const bodyStr = JSON.stringify(compactState);
+      const etag = `"${crypto.createHash('sha1').update(bodyStr).digest('hex')}"`;
+      if (!force && req.headers['if-none-match'] === etag) {
+        res.writeHead(304, {
+          ETag: etag,
+          'Cache-Control': 'no-cache',
+          'Access-Control-Allow-Origin': '*'
+        });
+        res.end();
+        return true;
+      }
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        ETag: etag,
+        'Cache-Control': 'no-cache',
+        'Access-Control-Allow-Origin': '*'
+      });
+      res.end(bodyStr);
     } catch (err) {
       sendJson(res, 500, { error: err.message });
     }

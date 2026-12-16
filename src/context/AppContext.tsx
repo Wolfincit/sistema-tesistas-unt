@@ -236,12 +236,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return status;
   };
 
-  const cargarDatos = async (forceDrivePull = false) => {
+  const cargarDatos = async (forceDrivePull = false, skipStatusCheck = false) => {
     try {
       // 1. Intentar sincronizar primero desde la BD compartida del servidor / Google Drive
       const [remoteDb, statusDrive] = await Promise.all([
         driveApiService.getDbState(forceDrivePull),
-        driveApiService.getStatus()
+        skipStatusCheck ? Promise.resolve(null) : driveApiService.getStatus()
       ]);
       if (statusDrive) setDriveStatus(statusDrive);
 
@@ -311,13 +311,30 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     cargarDatos(false);
   }, []);
 
-  // Sincronización multi-PC automática cada 20s mientras haya una sesión privada activa
+  // Sincronización multi-PC optimizada: cada 3 min solo si la pestaña está visible (y ETag 304 = 0 KB si no hubo cambios)
   useEffect(() => {
     if (!usuario) return;
-    const timer = setInterval(() => {
-      cargarDatos(false);
-    }, 20000);
-    return () => clearInterval(timer);
+    let lastSyncTs = Date.now();
+    const syncSiVisible = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      lastSyncTs = Date.now();
+      cargarDatos(false, true);
+    };
+    const timer = setInterval(syncSiVisible, 180000);
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden && Date.now() - lastSyncTs > 60000) {
+        syncSiVisible();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
+    return () => {
+      clearInterval(timer);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
+    };
   }, [usuario?.id]);
 
   const cambiarRolDemo = () => {

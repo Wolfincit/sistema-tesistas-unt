@@ -49,7 +49,7 @@ export interface EmailConfigStatus {
 
 const HISTORIAL_RETENCION_DIAS = 14;
 const HISTORIAL_MAX_ITEMS = 8;
-const HISTORIAL_MAX_CON_IMAGEN = 3;
+const HISTORIAL_MAX_CON_IMAGEN = 0; // No guardar PNG base64 de ~1.5 MB en la BD para ahorrar >99% de tráfico
 export const AGENDA_RETENCION_DIAS = 30;
 
 /**
