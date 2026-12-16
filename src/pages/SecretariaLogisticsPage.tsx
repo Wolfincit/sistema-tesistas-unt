@@ -80,7 +80,8 @@ import {
   ZoomIn,
   ZoomOut,
   RotateCcw,
-  Phone
+  Phone,
+  MoreVertical
 } from 'lucide-react';
 
 const DOC_COLACION_FIJO_URL = '/docs/Procedimiento_Colacion_Ordinaria_Titulo_UNT.pdf';
@@ -194,6 +195,52 @@ const nombreCortoTesista = (nombre: string): string => {
   return `${partes[0]} ${partes[1]}`;
 };
 
+const CONTROL_ENVIOS_LOCAL_KEY = 'unt_control_envios_local_v1';
+const CONTROL_ENVIOS_MAX_ITEMS = 30;
+
+interface ControlEnvioTesistaItem {
+  id: string;
+  tesistaNombre: string;
+  tesista2Nombre?: string;
+  ultimaActualizacion: string;
+  updatedAtMs: number;
+  juradosEnviado: boolean;
+  juradosFecha?: string;
+  juradosLista: string[];
+  tesistaEnviado: boolean;
+  tesistaFecha?: string;
+  tesistaCorreos: string[];
+  facebookPublicado: boolean;
+  facebookFecha?: string;
+  facebookUrl?: string;
+  facebookTipo?: 'invitacion' | 'agradecimiento';
+}
+
+const leerControlEnviosLocal = (): ControlEnvioTesistaItem[] => {
+  try {
+    const raw = localStorage.getItem(CONTROL_ENVIOS_LOCAL_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const limiteMs = 30 * 24 * 60 * 60 * 1000;
+    const ahora = Date.now();
+    return parsed
+      .filter((it: any) => it && typeof it.tesistaNombre === 'string' && (!it.updatedAtMs || ahora - it.updatedAtMs <= limiteMs))
+      .slice(0, CONTROL_ENVIOS_MAX_ITEMS);
+  } catch {
+    return [];
+  }
+};
+
+const guardarControlEnviosLocal = (items: ControlEnvioTesistaItem[]) => {
+  try {
+    localStorage.setItem(
+      CONTROL_ENVIOS_LOCAL_KEY,
+      JSON.stringify(items.slice(0, CONTROL_ENVIOS_MAX_ITEMS))
+    );
+  } catch {}
+};
+
 export const SecretariaLogisticsPage: React.FC = () => {
   const { usuario, agregarToast, cargando } = useApp();
   const [tab, setTab] = useState<'hoy' | 'seguimiento' | 'instrucciones' | 'despacho' | 'calendario'>(() => {
@@ -251,6 +298,86 @@ export const SecretariaLogisticsPage: React.FC = () => {
   const [historialChat, setHistorialChat] = useState<DespachoChatAnuncioItem[]>(() =>
     logisticaSecretariaService.getHistorialDespachos()
   );
+  const [controlEnvios, setControlEnvios] = useState<ControlEnvioTesistaItem[]>(() =>
+    leerControlEnviosLocal()
+  );
+
+  const actualizarControlEnvioLocal = (params: {
+    tesistaId?: string;
+    tesistaNombre: string;
+    tesista2Nombre?: string;
+    juradosLista?: string[];
+    tesistaCorreos?: string[];
+    facebookUrl?: string;
+    facebookTipo?: 'invitacion' | 'agradecimiento';
+  }) => {
+    const nombreLimpio = String(params.tesistaNombre || '').trim();
+    if (!nombreLimpio) return;
+    const claveId =
+      params.tesistaId?.trim() || normalizarClaveNombre(nombreLimpio) || `env-${Date.now()}`;
+    const ahoraLabel = obtenerFechaHoraPeruLabel();
+    const ahoraMs = Date.now();
+    setControlEnvios((prev) => {
+      const idx = prev.findIndex(
+        (it) =>
+          it.id === claveId ||
+          normalizarClaveNombre(it.tesistaNombre) === normalizarClaveNombre(nombreLimpio)
+      );
+      const base: ControlEnvioTesistaItem =
+        idx >= 0
+          ? prev[idx]
+          : {
+              id: claveId,
+              tesistaNombre: nombreLimpio,
+              tesista2Nombre: params.tesista2Nombre?.trim() || undefined,
+              ultimaActualizacion: ahoraLabel,
+              updatedAtMs: ahoraMs,
+              juradosEnviado: false,
+              juradosLista: [],
+              tesistaEnviado: false,
+              tesistaCorreos: [],
+              facebookPublicado: false
+            };
+
+      const juradosNuevos = (params.juradosLista || []).filter(Boolean);
+      const tesistaNuevos = (params.tesistaCorreos || []).filter(Boolean);
+
+      const actualizado: ControlEnvioTesistaItem = {
+        ...base,
+        tesistaNombre: nombreLimpio,
+        tesista2Nombre: params.tesista2Nombre?.trim() || base.tesista2Nombre,
+        ultimaActualizacion: ahoraLabel,
+        updatedAtMs: ahoraMs,
+        ...(juradosNuevos.length > 0
+          ? {
+              juradosEnviado: true,
+              juradosFecha: ahoraLabel,
+              juradosLista: Array.from(new Set([...base.juradosLista, ...juradosNuevos]))
+            }
+          : {}),
+        ...(tesistaNuevos.length > 0
+          ? {
+              tesistaEnviado: true,
+              tesistaFecha: ahoraLabel,
+              tesistaCorreos: Array.from(new Set([...base.tesistaCorreos, ...tesistaNuevos]))
+            }
+          : {}),
+        ...(params.facebookUrl !== undefined
+          ? {
+              facebookPublicado: true,
+              facebookFecha: ahoraLabel,
+              facebookUrl: params.facebookUrl || base.facebookUrl,
+              facebookTipo: params.facebookTipo || base.facebookTipo
+            }
+          : {})
+      };
+
+      const resto = prev.filter((_, i) => i !== idx);
+      const next = [actualizado, ...resto].slice(0, CONTROL_ENVIOS_MAX_ITEMS);
+      guardarControlEnviosLocal(next);
+      return next;
+    });
+  };
 
   // Sincronizar con los datos frescos de la nube en cuanto AppContext termine de hidratar localStorage
   useEffect(() => {
@@ -1667,6 +1794,15 @@ export const SecretariaLogisticsPage: React.FC = () => {
         fileName: flyerNombre || 'Flyer_UNT_Industrial.png'
       });
       setUltimaPublicacionFb({ postUrl: res.postUrl, pageName: res.pageName });
+      if (flyerDatosActivos?.tesistaNombre) {
+        actualizarControlEnvioLocal({
+          tesistaId: tesistaDespachoActivoId || undefined,
+          tesistaNombre: flyerDatosActivos.tesistaNombre,
+          tesista2Nombre: flyerDatosActivos.segundoBachiller,
+          facebookUrl: res.postUrl || '',
+          facebookTipo: flyerDatosActivos.tipo === 'agradecimiento' ? 'agradecimiento' : 'invitacion'
+        });
+      }
       agregarToast('success', 'Publicado en Facebook', res.message);
     } catch (err: any) {
       agregarToast('error', 'Error al publicar en Facebook', err?.message || 'No se pudo subir la imagen.');
@@ -1784,66 +1920,150 @@ export const SecretariaLogisticsPage: React.FC = () => {
     }
   };
 
-  const handleExportarPadronExcel = () => {
-    const escaparCelda = (val: unknown) => {
-      const str = String(val ?? '').replace(/\r?\n/g, ' ').trim();
-      return `"${str.replace(/"/g, '""')}"`;
-    };
-    const encabezados = [
-      'N.°',
-      'Tesista 1',
-      'Género 1',
-      'Celular 1',
-      'Correo 1',
-      'Tesista 2',
-      'Género 2',
-      'Celular 2',
-      'Correo 2',
-      'Modalidad',
-      'Título de Tesis / Trabajo',
-      'Jurado 1',
-      'Jurado 2',
-      'Jurado 3',
-      'Asesor',
-      'Fecha Sustentación',
-      'Resultado Tesista 1',
-      'Resultado Tesista 2',
-      'Apuntes'
-    ];
-    const filas = seguimientos.map((s, idx) => [
-      idx + 1,
-      s.tesistaNombre,
-      (s.tesistaGenero || detectarGeneroPorNombre(s.tesistaNombre)) === 'femenino' ? 'Ella' : 'Él',
-      s.tesistaTelefono ? formatearCelularPeru(s.tesistaTelefono) : '',
-      s.tesistaCorreo || '',
-      s.tesista2Nombre || '',
-      s.tesista2Nombre
-        ? (s.tesista2Genero || detectarGeneroPorNombre(s.tesista2Nombre)) === 'femenino'
-          ? 'Ella'
-          : 'Él'
-        : '',
-      s.tesista2Telefono ? formatearCelularPeru(s.tesista2Telefono) : '',
-      s.tesista2Correo || '',
-      s.modalidadTrabajo === 'suficiencia' ? 'Suficiencia Profesional' : 'Trabajo de Tesis',
-      s.tituloTesis,
-      s.juradoPresidente,
-      s.juradoSecretario,
-      s.juradoVocal,
-      s.asesor,
-      s.fechaSustentacionProgramada || '',
-      s.resultadoTesista1 || 'pendiente',
-      s.tesista2Nombre ? s.resultadoTesista2 || 'pendiente' : '',
-      s.notasSecretaria || ''
-    ]);
+  const [menuTesistaAbiertoId, setMenuTesistaAbiertoId] = useState<string | null>(null);
+  const [confirmarLimpiarPadron, setConfirmarLimpiarPadron] = useState<boolean>(false);
 
-    const contenidoCsv =
-      '\uFEFF' +
-      [encabezados, ...filas].map((fila) => fila.map(escaparCelda).join(';')).join('\r\n');
-    const blob = new Blob([contenidoCsv], { type: 'text/csv;charset=utf-8;' });
+  useEffect(() => {
+    if (!menuTesistaAbiertoId) return;
+    const cerrarMenu = () => setMenuTesistaAbiertoId(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuTesistaAbiertoId(null);
+    };
+    window.addEventListener('click', cerrarMenu);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('click', cerrarMenu);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [menuTesistaAbiertoId]);
+
+  const handleExportarPadronExcel = () => {
+    const escHtml = (val: unknown) =>
+      String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/\r?\n/g, ' ')
+        .trim();
+
+    const encabezados = [
+      { label: 'N.°', width: 42 },
+      { label: 'Tesista 1', width: 210 },
+      { label: 'Género 1', width: 68 },
+      { label: 'Celular 1', width: 118 },
+      { label: 'Correo 1', width: 195 },
+      { label: 'Tesista 2', width: 210 },
+      { label: 'Género 2', width: 68 },
+      { label: 'Celular 2', width: 118 },
+      { label: 'Correo 2', width: 195 },
+      { label: 'Modalidad', width: 135 },
+      { label: 'Título de Tesis / Trabajo', width: 340 },
+      { label: 'Jurado 1', width: 190 },
+      { label: 'Jurado 2', width: 190 },
+      { label: 'Jurado 3', width: 190 },
+      { label: 'Asesor', width: 190 },
+      { label: 'Fecha Sust.', width: 95 },
+      { label: 'Resultado 1', width: 98 },
+      { label: 'Resultado 2', width: 98 },
+      { label: 'Apuntes', width: 200 }
+    ];
+
+    const estiloResultado = (res: string) => {
+      const low = res.toLowerCase();
+      if (low === 'aprobado') return 'background:#DCFCE7;color:#166534;font-weight:bold;text-align:center;';
+      if (low === 'desaprobado') return 'background:#FEE2E2;color:#991B1B;font-weight:bold;text-align:center;';
+      if (low === 'pendiente') return 'background:#F1F5F9;color:#475569;text-align:center;';
+      return 'text-align:center;';
+    };
+
+    const filasHtml = seguimientos
+      .map((s, idx) => {
+        const bg = idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC';
+        const res1 = s.resultadoTesista1 || 'pendiente';
+        const res2 = s.tesista2Nombre ? s.resultadoTesista2 || 'pendiente' : '';
+        const gen1 =
+          (s.tesistaGenero || detectarGeneroPorNombre(s.tesistaNombre)) === 'femenino' ? 'Ella' : 'Él';
+        const gen2 = s.tesista2Nombre
+          ? (s.tesista2Genero || detectarGeneroPorNombre(s.tesista2Nombre)) === 'femenino'
+            ? 'Ella'
+            : 'Él'
+          : '';
+        const cel1 = s.tesistaTelefono ? formatearCelularPeru(s.tesistaTelefono) : '';
+        const cel2 = s.tesista2Telefono ? formatearCelularPeru(s.tesista2Telefono) : '';
+        const modalidad =
+          s.modalidadTrabajo === 'suficiencia' ? 'Suficiencia Profesional' : 'Trabajo de Tesis';
+
+        const tdBase = `border:1px solid #CBD5E1;padding:6px 8px;vertical-align:top;background:${bg};font-size:11px;`;
+        const tdTexto = `${tdBase}mso-number-format:"\\@";`;
+
+        return `<tr>
+          <td style="${tdBase}text-align:center;font-weight:bold;color:#082F64;">${idx + 1}</td>
+          <td style="${tdTexto}font-weight:bold;color:#0F172A;">${escHtml(s.tesistaNombre)}</td>
+          <td style="${tdTexto}text-align:center;">${escHtml(gen1)}</td>
+          <td style="${tdTexto}">${escHtml(cel1)}</td>
+          <td style="${tdTexto}">${escHtml(s.tesistaCorreo || '')}</td>
+          <td style="${tdTexto}font-weight:bold;color:#0F172A;">${escHtml(s.tesista2Nombre || '')}</td>
+          <td style="${tdTexto}text-align:center;">${escHtml(gen2)}</td>
+          <td style="${tdTexto}">${escHtml(cel2)}</td>
+          <td style="${tdTexto}">${escHtml(s.tesista2Correo || '')}</td>
+          <td style="${tdTexto}">${escHtml(modalidad)}</td>
+          <td style="${tdTexto}white-space:normal;">${escHtml(s.tituloTesis)}</td>
+          <td style="${tdTexto}">${escHtml(s.juradoPresidente)}</td>
+          <td style="${tdTexto}">${escHtml(s.juradoSecretario)}</td>
+          <td style="${tdTexto}">${escHtml(s.juradoVocal)}</td>
+          <td style="${tdTexto}">${escHtml(s.asesor)}</td>
+          <td style="${tdTexto}text-align:center;">${escHtml(s.fechaSustentacionProgramada || '')}</td>
+          <td style="${tdTexto}${estiloResultado(res1)}">${escHtml(res1.toUpperCase())}</td>
+          <td style="${tdTexto}${estiloResultado(res2)}">${escHtml(res2 ? res2.toUpperCase() : '')}</td>
+          <td style="${tdTexto}white-space:normal;">${escHtml(s.notasSecretaria || '')}</td>
+        </tr>`;
+      })
+      .join('\n');
+
+    const fechaHoy = obtenerHoyPeruIso();
+    const htmlExcel = `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="UTF-8" />
+<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Padrón Tesistas UNT</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
+<style>
+  body { font-family: Calibri, Arial, sans-serif; }
+  table { border-collapse: collapse; }
+</style>
+</head>
+<body>
+  <table>
+    <colgroup>${encabezados.map((c) => `<col style="width:${c.width}px;" />`).join('')}</colgroup>
+    <thead>
+      <tr>
+        <th colspan="${encabezados.length}" style="background:#082F64;color:#FFFFFF;font-size:14px;font-weight:bold;padding:10px 12px;text-align:left;border:1px solid #082F64;">
+          UNIVERSIDAD NACIONAL DE TRUJILLO — ESCUELA PROFESIONAL DE INGENIERÍA INDUSTRIAL · PADRÓN DE TESISTAS (${fechaHoy})
+        </th>
+      </tr>
+      <tr>
+        ${encabezados
+          .map(
+            (c) =>
+              `<th style="background:#1E40AF;color:#FFFFFF;font-size:11px;font-weight:bold;padding:8px;border:1px solid #1E3A8A;text-align:left;white-space:nowrap;">${escHtml(c.label)}</th>`
+          )
+          .join('')}
+      </tr>
+    </thead>
+    <tbody>
+      ${filasHtml}
+    </tbody>
+  </table>
+</body>
+</html>`;
+
+    const blob = new Blob(['\uFEFF', htmlExcel], {
+      type: 'application/vnd.ms-excel;charset=utf-8;'
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Padron_Tesistas_UNT_Industrial_${obtenerHoyPeruIso()}.csv`;
+    a.download = `Padron_Tesistas_UNT_Industrial_${fechaHoy}.xls`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -1851,7 +2071,26 @@ export const SecretariaLogisticsPage: React.FC = () => {
     agregarToast(
       'success',
       'Padrón exportado para Excel',
-      `Se descargaron ${seguimientos.length} registros con formato listo para Microsoft Excel.`
+      `Se descargaron ${seguimientos.length} registros con formato oficial para Microsoft Excel.`
+    );
+  };
+
+  const handleConfirmarLimpiarPadron = async () => {
+    if (seguimientos.length === 0) {
+      setConfirmarLimpiarPadron(false);
+      return;
+    }
+    registrarPuntoRetroceso({
+      label: `Limpiar todo el padrón (${seguimientos.length} tesistas)`,
+      seguimientos: [...seguimientos]
+    });
+    setSeguimientos([]);
+    await logisticaSecretariaService.saveSeguimientos([]);
+    setConfirmarLimpiarPadron(false);
+    agregarToast(
+      'info',
+      'Padrón vaciado',
+      'Se limpiaron todos los registros del padrón. Puedes revertirlo con Deshacer (Ctrl+Z).'
     );
   };
 
@@ -1998,22 +2237,33 @@ export const SecretariaLogisticsPage: React.FC = () => {
 
       const fechaHora = obtenerFechaHoraPeruLabel();
 
-      const nuevoMsg: DespachoChatAnuncioItem = {
-        id: `desp-${Date.now()}`,
-        fechaHora,
-        asunto: asuntoChat,
-        mensaje: textoMensajeFinal,
-        flyerDataUrl: flyerPreview || undefined,
-        flyerNombre: flyerNombre || undefined,
-        tesistasDestinatarios: tesistasInfo,
-        juradoDestinatarios: juradoInfo,
-        modoEnvio: res.mode,
-        enviadoPor: usuario?.nombre || 'Srta. Celia'
-      };
+      // Registrar en el Control de Envíos local (0 KB en la nube / Vercel)
+      const segObjetivo =
+        seguimientos.find((s) => s.id === tesistaDespachoActivoId) ||
+        seguimientos.find(
+          (s) =>
+            listaTesistasFinal.includes(s.tesistaCorreo.toLowerCase()) ||
+            (s.tesista2Correo && listaTesistasFinal.includes(s.tesista2Correo.toLowerCase()))
+        );
+      const nombreControl =
+        flyerDatosActivos?.tesistaNombre ||
+        segObjetivo?.tesistaNombre ||
+        tesistasInfo[0]?.nombre ||
+        asuntoChat.slice(0, 70);
+      const nombre2Control =
+        flyerDatosActivos?.segundoBachiller || segObjetivo?.tesista2Nombre || undefined;
 
-      const nuevoHistorial = purgarHistorialDespachos([nuevoMsg, ...historialChat]);
-      setHistorialChat(nuevoHistorial);
-      await logisticaSecretariaService.saveHistorialDespachos(nuevoHistorial);
+      const nombresJuradosEnviados = listaJuradoFinal.map((cor) => {
+        const found = directorioJurado.find((j) => j.correo.toLowerCase() === cor.toLowerCase());
+        return found ? found.nombre : cor;
+      });
+      actualizarControlEnvioLocal({
+        tesistaId: segObjetivo?.id || tesistaDespachoActivoId || undefined,
+        tesistaNombre: nombreControl,
+        tesista2Nombre: nombre2Control,
+        juradosLista: nombresJuradosEnviados,
+        tesistaCorreos: listaTesistasFinal
+      });
 
       // Marcar flyerEnviado y notificar automáticamente al celular de cada tesista destinatario (1 o 2 en pareja)
       const tesistasNotif = seguimientos.filter(
@@ -3086,7 +3336,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 text-xs">
-                  {seguimientosFiltrados.map((item) => {
+                  {seguimientosFiltrados.map((item, idxFila) => {
                     const guardadoAhora = guardadoRecienteId === item.id;
                     const tienePareja = Boolean(item.tesista2Nombre?.trim());
                     const res1: ResultadoSustentacionId = item.resultadoTesista1 || 'pendiente';
@@ -3338,32 +3588,69 @@ export const SecretariaLogisticsPage: React.FC = () => {
                                   <span>Felicitación</span>
                                 </button>
                               )}
-                            </div>
 
-                            <div className="flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => abrirModalSeguimiento(item)}
-                                className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer"
-                                title="Editar"
+                              <div
+                                className="relative"
+                                onClick={(e) => e.stopPropagation()}
                               >
-                                <Edit3 className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setConfirmarEliminar({
-                                    tipo: 'tesista',
-                                    id: item.id,
-                                    nombre: item.tesistaNombre,
-                                    correo: item.tesistaCorreo
-                                  })
-                                }
-                                className="p-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600 cursor-pointer"
-                                title="Eliminar"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setMenuTesistaAbiertoId((prev) =>
+                                      prev === item.id ? null : item.id
+                                    )
+                                  }
+                                  className={`p-1.5 rounded-xl border cursor-pointer transition-colors ${
+                                    menuTesistaAbiertoId === item.id
+                                      ? 'bg-slate-100 border-slate-300 text-slate-900'
+                                      : 'border-slate-200 hover:bg-slate-100 text-slate-500'
+                                  }`}
+                                  title="Más opciones (Editar / Eliminar)"
+                                  aria-label="Más opciones"
+                                >
+                                  <MoreVertical className="w-4 h-4" />
+                                </button>
+
+                                {menuTesistaAbiertoId === item.id && (
+                                  <div
+                                    className={`absolute right-0 z-30 w-36 rounded-xl bg-white border border-slate-200 shadow-lg py-1 text-left ${
+                                      idxFila >= seguimientosFiltrados.length - 2 &&
+                                      seguimientosFiltrados.length > 2
+                                        ? 'bottom-full mb-1.5'
+                                        : 'top-full mt-1.5'
+                                    }`}
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setMenuTesistaAbiertoId(null);
+                                        abrirModalSeguimiento(item);
+                                      }}
+                                      className="w-full px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                                    >
+                                      <Edit3 className="w-3.5 h-3.5 text-slate-500" />
+                                      <span>Editar</span>
+                                    </button>
+                                    <div className="my-1 border-t border-slate-100" />
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setMenuTesistaAbiertoId(null);
+                                        setConfirmarEliminar({
+                                          tipo: 'tesista',
+                                          id: item.id,
+                                          nombre: item.tesistaNombre,
+                                          correo: item.tesistaCorreo
+                                        });
+                                      }}
+                                      className="w-full px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                      <span>Eliminar</span>
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
                             </div>
                           </div>
                         </td>
@@ -3375,22 +3662,86 @@ export const SecretariaLogisticsPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Pie discreto del padrón: Exportar a Excel */}
+          {/* Pie discreto del padrón: Exportar a Excel + Limpiar padrón */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <span className="text-[11px] text-slate-400">
               Total registrado en el padrón: <strong className="text-slate-600">{seguimientos.length}</strong>{' '}
               {seguimientos.length === 1 ? 'expediente' : 'expedientes'}
             </span>
-            <button
-              type="button"
-              onClick={handleExportarPadronExcel}
-              disabled={seguimientos.length === 0}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 disabled:opacity-40 text-emerald-900 border border-emerald-200 text-xs font-bold cursor-pointer transition-colors"
-            >
-              <Download className="w-3.5 h-3.5 text-emerald-700" />
-              <span>Exportar padrón a Excel</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleExportarPadronExcel}
+                disabled={seguimientos.length === 0}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 disabled:opacity-40 text-emerald-900 border border-emerald-200 text-xs font-bold cursor-pointer transition-colors"
+              >
+                <Download className="w-3.5 h-3.5 text-emerald-700" />
+                <span>Exportar padrón a Excel</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmarLimpiarPadron(true)}
+                disabled={seguimientos.length === 0}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-rose-50 disabled:opacity-40 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Limpiar padrón</span>
+              </button>
+            </div>
           </div>
+
+          {/* Modal de confirmación segura para limpiar todo el padrón */}
+          {confirmarLimpiarPadron && (
+            <div
+              className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4"
+              onClick={() => setConfirmarLimpiarPadron(false)}
+            >
+              <div
+                className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-5 space-y-4 text-left"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                    <AlertTriangle className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <h4 className="text-sm font-extrabold text-slate-900">
+                      ¿Limpiar todo el padrón de tesistas?
+                    </h4>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Se eliminarán los <strong>{seguimientos.length} expedientes</strong> del padrón actual. Te recomendamos descargar el respaldo en Excel antes de vaciarlo.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={handleExportarPadronExcel}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-bold cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Exportar Excel primero</span>
+                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmarLimpiarPadron(false)}
+                      className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleConfirmarLimpiarPadron}
+                      className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer"
+                    >
+                      Sí, limpiar todo
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -4686,78 +5037,147 @@ export const SecretariaLogisticsPage: React.FC = () => {
               </form>
 
               {/* Historial de Envíos Tipo Chat (con Auto-purga cada 14 días / máx. 8 para evitar saturación) */}
-              {historialChat.length > 0 && (
-                <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <h4 className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-                        Enviados recientemente ({historialChat.length})
-                      </h4>
-                      <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-semibold">
-                        Auto-purga cada 14 días · máx. 8
-                      </span>
-                    </div>
+              {/* Control de Envíos por Tesista (100% localStorage) */}
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    Control de Envíos ({controlEnvios.length})
+                  </h4>
+                  {controlEnvios.length > 0 && (
                     <button
                       type="button"
-                      onClick={async () => {
-                        registrarPuntoRetroceso({
-                          label: 'Vaciar historial de envíos',
-                          historialChat: [...historialChat]
-                        });
-                        setHistorialChat([]);
-                        await logisticaSecretariaService.saveHistorialDespachos([]);
-                        agregarToast('info', 'Historial limpiado', 'Puedes recuperarlo con Deshacer (Ctrl+Z).');
+                      onClick={() => {
+                        setControlEnvios([]);
+                        guardarControlEnviosLocal([]);
+                        agregarToast('info', 'Control de envíos limpiado', 'Se vació la lista de envíos.');
                       }}
                       className="text-[11px] font-bold text-slate-500 hover:text-rose-600 cursor-pointer"
                     >
-                      Vaciar ahora
+                      Limpiar lista
                     </button>
-                  </div>
-                  <div className="space-y-3 max-h-80 overflow-y-auto">
-                    {historialChat.map((msg) => (
-                      <div
-                        key={msg.id}
-                        className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs"
-                      >
-                        <div className="flex items-center justify-between gap-2 font-bold text-unt-blue">
-                          <span className="truncate">{msg.asunto}</span>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span className="text-[10px] font-mono text-slate-400">
-                              {msg.fechaHora}
-                            </span>
+                  )}
+                </div>
+
+                {controlEnvios.length === 0 ? (
+                  <p className="text-[11px] text-slate-400">
+                    Aún no hay envíos registrados.
+                  </p>
+                ) : (
+                  <div className="space-y-2.5 max-h-96 overflow-y-auto pr-0.5">
+                    {controlEnvios.map((item) => {
+                      const todoCompleto =
+                        item.juradosEnviado && item.tesistaEnviado && item.facebookPublicado;
+                      return (
+                        <div
+                          key={item.id}
+                          className={`p-3.5 rounded-xl border space-y-2 text-xs transition-colors ${
+                            todoCompleto
+                              ? 'bg-emerald-50/40 border-emerald-200'
+                              : 'bg-slate-50 border-slate-200'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-extrabold text-slate-900">
+                                  {item.tesistaNombre}
+                                  {item.tesista2Nombre ? ` / ${item.tesista2Nombre}` : ''}
+                                </span>
+                                {todoCompleto && (
+                                  <span className="px-1.5 py-0.5 rounded-md bg-emerald-600 text-white text-[9px] font-extrabold uppercase">
+                                    Completo
+                                  </span>
+                                )}
+                              </div>
+                              <span className="text-[10px] font-mono text-slate-400">
+                                Última acción: {item.ultimaActualizacion}
+                              </span>
+                            </div>
                             <button
                               type="button"
-                              onClick={async () => {
-                                registrarPuntoRetroceso({
-                                  label: `Quitar envío "${msg.asunto}"`,
-                                  historialChat: [...historialChat]
-                                });
-                                const actualizado = historialChat.filter((h) => h.id !== msg.id);
-                                setHistorialChat(actualizado);
-                                await logisticaSecretariaService.saveHistorialDespachos(actualizado);
-                                agregarToast('info', 'Registro eliminado', 'Puedes recuperarlo con Deshacer (Ctrl+Z).');
+                              onClick={() => {
+                                const next = controlEnvios.filter((c) => c.id !== item.id);
+                                setControlEnvios(next);
+                                guardarControlEnviosLocal(next);
                               }}
-                              title="Eliminar este registro del historial"
-                              aria-label="Eliminar este registro del historial"
-                              className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer transition-colors"
+                              title="Quitar de la lista"
+                              aria-label="Quitar de la lista"
+                              className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer shrink-0"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
+
+                          {/* 3 estados claros: Jurados · Tesista · Facebook */}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border ${
+                                item.juradosEnviado
+                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                  : 'bg-white text-slate-500 border-slate-200'
+                              }`}
+                            >
+                              {item.juradosEnviado ? '✓' : '○'} Jurados{' '}
+                              {item.juradosEnviado ? `(${item.juradosLista.length})` : 'pendiente'}
+                            </span>
+
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border ${
+                                item.tesistaEnviado
+                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                  : 'bg-white text-slate-500 border-slate-200'
+                              }`}
+                            >
+                              {item.tesistaEnviado ? '✓' : '○'} Tesista{' '}
+                              {item.tesistaEnviado ? 'enviado' : 'pendiente'}
+                            </span>
+
+                            {item.facebookPublicado && item.facebookUrl ? (
+                              <a
+                                href={item.facebookUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100"
+                              >
+                                ✓ Subido a Facebook ↗
+                              </a>
+                            ) : (
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border ${
+                                  item.facebookPublicado
+                                    ? 'bg-blue-50 text-blue-800 border-blue-200'
+                                    : 'bg-white text-slate-500 border-slate-200'
+                                }`}
+                              >
+                                {item.facebookPublicado ? '✓' : '○'} Facebook{' '}
+                                {item.facebookPublicado ? 'publicado' : 'pendiente'}
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Detalle de jurados y correo de tesista enviados */}
+                          {(item.juradosLista.length > 0 || item.tesistaCorreos.length > 0) && (
+                            <div className="pt-1.5 border-t border-slate-200/70 space-y-0.5 text-[11px] text-slate-600">
+                              {item.juradosLista.length > 0 && (
+                                <p className="leading-snug">
+                                  <span className="font-bold text-slate-700">Jurados/Copias:</span>{' '}
+                                  {item.juradosLista.join(', ')}
+                                </p>
+                              )}
+                              {item.tesistaCorreos.length > 0 && (
+                                <p className="leading-snug">
+                                  <span className="font-bold text-slate-700">Correo tesista:</span>{' '}
+                                  {item.tesistaCorreos.join(', ')}
+                                </p>
+                              )}
+                            </div>
+                          )}
                         </div>
-                        <p className="text-slate-700 whitespace-pre-line">{msg.mensaje}</p>
-                        {msg.flyerDataUrl && (
-                          <img
-                            src={msg.flyerDataUrl}
-                            alt="Flyer"
-                            className="max-h-36 rounded-lg border border-slate-200"
-                          />
-                        )}
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
 
             {/* DERECHA (4 cols): PASO 2 — SELECCIONAR CORREOS (TESISTAS Y JURADO SINCRONIZADOS) */}
