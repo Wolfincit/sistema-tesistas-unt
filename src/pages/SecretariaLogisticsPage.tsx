@@ -520,10 +520,11 @@ export const SecretariaLogisticsPage: React.FC = () => {
   }, []);
 
   // =========================================================
-  // BOTÓN DE RETROCESO / DESHACER (CON SOPORTE CTRL + Z)
+  // AVISO TEMPORAL DE DESHACER (SOLO AL ELIMINAR · 8 SEGUNDOS)
   // =========================================================
   interface UndoSnapshot {
     label: string;
+    esEliminacion?: boolean;
     seguimientos?: SeguimientoTesisItem[];
     directorioJurado?: IngenieroJuradoItem[];
     sustentaciones?: SustentacionJuevesItem[];
@@ -536,16 +537,38 @@ export const SecretariaLogisticsPage: React.FC = () => {
     juradoChecks?: string[];
   }
 
-  const [undoStack, setUndoStack] = useState<UndoSnapshot[]>([]);
+  const [undoTemporal, setUndoTemporal] = useState<UndoSnapshot | null>(null);
+  const undoTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current !== null) {
+        window.clearTimeout(undoTimerRef.current);
+      }
+    };
+  }, []);
 
   const registrarPuntoRetroceso = (snap: UndoSnapshot) => {
-    setUndoStack((prev) => [snap, ...prev].slice(0, 20));
+    if (!snap.esEliminacion) return;
+    if (undoTimerRef.current !== null) {
+      window.clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+    setUndoTemporal(snap);
+    undoTimerRef.current = window.setTimeout(() => {
+      setUndoTemporal(null);
+      undoTimerRef.current = null;
+    }, 8000);
   };
 
   const handleDeshacer = async () => {
-    if (undoStack.length === 0) return;
-    const [ultimo, ...resto] = undoStack;
-    setUndoStack(resto);
+    if (!undoTemporal) return;
+    const ultimo = undoTemporal;
+    if (undoTimerRef.current !== null) {
+      window.clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+    setUndoTemporal(null);
 
     if (ultimo.seguimientos) {
       setSeguimientos(ultimo.seguimientos);
@@ -570,27 +593,8 @@ export const SecretariaLogisticsPage: React.FC = () => {
     if (ultimo.tesistasChecks) setTesistasChecks(ultimo.tesistasChecks);
     if (ultimo.juradoChecks) setJuradoChecks(ultimo.juradoChecks);
 
-    agregarToast('info', 'Cambio deshecho', `Se restauró: ${ultimo.label}.`);
+    agregarToast('info', 'Eliminación deshecha', `Se restauró: ${ultimo.label}.`);
   };
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
-        const tag = (document.activeElement?.tagName || '').toLowerCase();
-        const isEditable =
-          tag === 'input' ||
-          tag === 'textarea' ||
-          tag === 'select' ||
-          Boolean((document.activeElement as HTMLElement | null)?.isContentEditable);
-        if (!isEditable && undoStack.length > 0) {
-          e.preventDefault();
-          handleDeshacer();
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [undoStack]);
 
   // =========================================================
   // ELIMINACIÓN SINCRONIZADA CON ADVERTENCIA CORTA
@@ -606,6 +610,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
     if (!confirmarEliminar) return;
     if (confirmarEliminar.tipo === 'tesista') {
       registrarPuntoRetroceso({
+        esEliminacion: true,
         label: `Eliminar a ${confirmarEliminar.nombre}`,
         seguimientos: [...seguimientos],
         sustentaciones: [...sustentaciones],
@@ -627,10 +632,11 @@ export const SecretariaLogisticsPage: React.FC = () => {
       setTesistasChecks((prev) =>
         prev.filter((c) => c !== confirmarEliminar.correo.toLowerCase())
       );
-      agregarToast('info', 'Tesista Eliminado', `Se quitó a ${confirmarEliminar.nombre}. Puedes recuperarlo con Deshacer (Ctrl+Z).`);
+      agregarToast('info', 'Tesista eliminado', `Se quitó a ${confirmarEliminar.nombre}.`);
     } else {
       registrarPuntoRetroceso({
-        label: `Eliminar jurado ${confirmarEliminar.nombre}`,
+        esEliminacion: true,
+        label: `Eliminar docente ${confirmarEliminar.nombre}`,
         directorioJurado: [...directorioJurado],
         juradoChecks: [...juradoChecks]
       });
@@ -640,7 +646,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
       setJuradoChecks((prev) =>
         prev.filter((c) => c !== confirmarEliminar.correo.toLowerCase())
       );
-      agregarToast('info', 'Ingeniero Eliminado', `Se quitó a ${confirmarEliminar.nombre}. Puedes recuperarlo con Deshacer (Ctrl+Z).`);
+      agregarToast('info', 'Docente eliminado', `Se quitó a ${confirmarEliminar.nombre}.`);
     }
     setConfirmarEliminar(null);
   };
@@ -2081,17 +2087,14 @@ export const SecretariaLogisticsPage: React.FC = () => {
       return;
     }
     registrarPuntoRetroceso({
-      label: `Limpiar todo el padrón (${seguimientos.length} tesistas)`,
+      esEliminacion: true,
+      label: `Limpiar padrón (${seguimientos.length} tesistas)`,
       seguimientos: [...seguimientos]
     });
     setSeguimientos([]);
     await logisticaSecretariaService.saveSeguimientos([]);
     setConfirmarLimpiarPadron(false);
-    agregarToast(
-      'info',
-      'Padrón vaciado',
-      'Se limpiaron todos los registros del padrón. Puedes revertirlo con Deshacer (Ctrl+Z).'
-    );
+    agregarToast('info', 'Padrón vaciado', 'Se limpiaron los registros del padrón.');
   };
 
   const prepararDespachoParaTesistaYJurado = async (
@@ -2667,6 +2670,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
 
   const handleEliminarSustentacionPorId = async (sustId: string, fechaIso: string) => {
     registrarPuntoRetroceso({
+      esEliminacion: true,
       label: `Quitar sustentación del ${fechaIso}`,
       sustentaciones: [...sustentaciones]
     });
@@ -2926,29 +2930,40 @@ export const SecretariaLogisticsPage: React.FC = () => {
                 </button>
               </div>
             )}
-
-            <button
-              type="button"
-              onClick={handleDeshacer}
-              disabled={undoStack.length === 0}
-              title={
-                undoStack.length > 0
-                  ? `Deshacer (Ctrl+Z): ${undoStack[0].label}`
-                  : 'Sin cambios recientes para deshacer (Ctrl+Z)'
-              }
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-all ${
-                undoStack.length > 0
-                  ? 'bg-amber-50 hover:bg-amber-100 text-amber-950 border-amber-300 shadow-2xs cursor-pointer'
-                  : 'bg-white text-slate-400 border-slate-200 cursor-not-allowed opacity-70'
-              }`}
-            >
-              <Undo2 className="w-3.5 h-3.5" />
-              <span>Deshacer{undoStack.length > 0 ? ` (${undoStack.length})` : ''}</span>
-              <span className="hidden sm:inline text-[10px] font-mono opacity-75">Ctrl+Z</span>
-            </button>
           </div>
         </div>
       </div>
+
+      {/* Aviso flotante temporal (8 s) solo cuando realmente se elimina algo */}
+      {undoTemporal && (
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-slate-900 text-white shadow-2xl border border-slate-700 text-xs animate-in fade-in">
+          <span className="font-medium text-slate-200 max-w-xs truncate">
+            {undoTemporal.label}
+          </span>
+          <button
+            type="button"
+            onClick={handleDeshacer}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold cursor-pointer transition-colors"
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+            <span>Deshacer</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (undoTimerRef.current !== null) {
+                window.clearTimeout(undoTimerRef.current);
+                undoTimerRef.current = null;
+              }
+              setUndoTemporal(null);
+            }}
+            aria-label="Cerrar aviso"
+            className="p-1 rounded-lg text-slate-400 hover:text-white cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* =====================================================================
           0. PORTADA "HOY": RESUMEN LIMPIO DEL DÍA
