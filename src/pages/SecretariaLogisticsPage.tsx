@@ -3721,7 +3721,7 @@ export const SecretariaLogisticsPage: React.FC = () => {
                   </div>
                   <div className="space-y-1">
                     <h4 className="text-sm font-extrabold text-slate-900">
-                      ¿Limpiar todo el padrón de tesistas?
+                      ⚠️ ¿Estás seguro(a) de limpiar todo el padrón?
                     </h4>
                     <p className="text-xs text-slate-600 leading-relaxed">
                       Se eliminarán los <strong>{seguimientos.length} expedientes</strong> del padrón actual. Te recomendamos descargar el respaldo en Excel antes de vaciarlo.
@@ -6118,13 +6118,13 @@ export const SecretariaLogisticsPage: React.FC = () => {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-2.5 text-rose-700 font-bold text-sm">
-              <AlertTriangle className="w-5 h-5 shrink-0" />
-              <span>¿Eliminar a {confirmarEliminar.nombre}?</span>
+              <span className="text-lg leading-none" aria-hidden="true">⚠️</span>
+              <span>¿Estás seguro(a) de eliminar a {confirmarEliminar.nombre}?</span>
             </div>
             <p className="text-slate-600 leading-relaxed">
               {confirmarEliminar.tipo === 'tesista'
-                ? 'Se eliminará automáticamente tanto de Seguimiento como de la lista de Correos y Calendario.'
-                : 'Se eliminará de la lista de correos del Jurado.'}
+                ? 'Esta acción quitará al tesista del Padrón, de la lista de Correos y de la Agenda.'
+                : 'Esta acción quitará al docente del Directorio y de la lista de Correos.'}
             </p>
             <div className="flex items-center justify-end gap-2 pt-1">
               <button
